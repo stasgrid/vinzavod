@@ -1,0 +1,344 @@
+[
+  {
+    "namespace": "cert-manager",
+    "pod": "cert-manager-74cf48cc9f-9fsnx",
+    "image": "quay.io/jetstack/cert-manager-controller:v1.19.4",
+    "resolved_image": "quay.io/jetstack/cert-manager-controller@sha256:9cad8065bbf57815cbcfa813b903dd8822bcd0271f7443192082b54e96a55585"
+  },
+  {
+    "namespace": "cert-manager",
+    "pod": "cert-manager-cainjector-97fbb7746-jp5s9",
+    "image": "quay.io/jetstack/cert-manager-cainjector:v1.19.4",
+    "resolved_image": "quay.io/jetstack/cert-manager-cainjector@sha256:5d810724b177746a8aeafd5db111b55b72389861bcec03a6d50f9c6d56ec37c0"
+  },
+  {
+    "namespace": "cert-manager",
+    "pod": "cert-manager-webhook-74599d87dc-dv9r2",
+    "image": "quay.io/jetstack/cert-manager-webhook:v1.19.4",
+    "resolved_image": "quay.io/jetstack/cert-manager-webhook@sha256:f41b4ac798c8ff200c29756cf86e70a00e73fe489fb6ab80d9210d1b5f476852"
+  },
+  {
+    "namespace": "dp-default-default-development-f8e58905",
+    "pod": "greeting-service-development-e6b7ae06-999479f97-r7t4q",
+    "image": "host.k3d.internal:10082/default-default-greeting-service:v1-0b8ae2b1",
+    "resolved_image": "host.k3d.internal:10082/default-default-greeting-service@sha256:70768881970608a7f1e34151b6079515b1071300a5105cacf8e2e5d3456542f4"
+  },
+  {
+    "namespace": "dp-default-default-development-f8e58905",
+    "pod": "react-starter-development-c37e66d8-6c9bbcd599-9l86g",
+    "image": "choreoanonymouspullable.azurecr.io/react-spa:v0.9",
+    "resolved_image": "choreoanonymouspullable.azurecr.io/react-spa@sha256:68e707d3f5aa08845164e5058b242e931315830dc352455e805daa88e3574312"
+  },
+  {
+    "namespace": "external-secrets",
+    "pod": "external-secrets-5974dddc7-hf8j6",
+    "image": "ghcr.io/external-secrets/external-secrets:v2.0.1",
+    "resolved_image": "ghcr.io/external-secrets/external-secrets@sha256:e4ca217803202017da604dc2e7627d37c32ed57bd70e34585dbcd39b065ea23f"
+  },
+  {
+    "namespace": "external-secrets",
+    "pod": "external-secrets-cert-controller-7dc9686967-rhxhw",
+    "image": "ghcr.io/external-secrets/external-secrets:v2.0.1",
+    "resolved_image": "ghcr.io/external-secrets/external-secrets@sha256:e4ca217803202017da604dc2e7627d37c32ed57bd70e34585dbcd39b065ea23f"
+  },
+  {
+    "namespace": "external-secrets",
+    "pod": "external-secrets-webhook-76c57cdcb5-tkrb5",
+    "image": "ghcr.io/external-secrets/external-secrets:v2.0.1",
+    "resolved_image": "ghcr.io/external-secrets/external-secrets@sha256:e4ca217803202017da604dc2e7627d37c32ed57bd70e34585dbcd39b065ea23f"
+  },
+  {
+    "namespace": "kube-system",
+    "pod": "coredns-6648f7576f-6796w",
+    "image": "docker.io/rancher/mirrored-coredns-coredns:1.14.3",
+    "resolved_image": "docker.io/rancher/mirrored-coredns-coredns@sha256:b21d26b915e10acb5bc78715c1e8b6047ab2675389b2bcc18b3a6499d90e74c0"
+  },
+  {
+    "namespace": "kube-system",
+    "pod": "local-path-provisioner-58d557dc48-x4zrp",
+    "image": "docker.io/rancher/local-path-provisioner:v0.0.36",
+    "resolved_image": "docker.io/rancher/local-path-provisioner@sha256:1eba82e9c386038b4af6d69cca7519fac738c28c42735ed48ce70c882ad0d80f"
+  },
+  {
+    "namespace": "kube-system",
+    "pod": "metrics-server-7c86f97b8d-vdzjh",
+    "image": "docker.io/rancher/mirrored-metrics-server:v0.8.1",
+    "resolved_image": "docker.io/rancher/mirrored-metrics-server@sha256:b2d2efaf5ac3b366ed0f839d2412a2c4279d4fc2a2a733f12c52133faed36c41"
+  },
+  {
+    "namespace": "kube-system",
+    "pod": "svclb-gateway-default-23e70e99-gppwv",
+    "image": "docker.io/rancher/klipper-lb:v0.4.17",
+    "resolved_image": "docker.io/rancher/klipper-lb@sha256:910944bb0bd94f060a82a56ca1ea1c577d3e49b3473a093a47a985f32e92d94a"
+  },
+  {
+    "namespace": "kube-system",
+    "pod": "svclb-gateway-default-c808e2ef-847mn",
+    "image": "docker.io/rancher/klipper-lb:v0.4.17",
+    "resolved_image": "docker.io/rancher/klipper-lb@sha256:910944bb0bd94f060a82a56ca1ea1c577d3e49b3473a093a47a985f32e92d94a"
+  },
+  {
+    "namespace": "kube-system",
+    "pod": "svclb-gateway-default-f9b990e0-dwd84",
+    "image": "docker.io/rancher/klipper-lb:v0.4.17",
+    "resolved_image": "docker.io/rancher/klipper-lb@sha256:910944bb0bd94f060a82a56ca1ea1c577d3e49b3473a093a47a985f32e92d94a"
+  },
+  {
+    "namespace": "kube-system",
+    "pod": "svclb-registry-85546778-9k5vv",
+    "image": "docker.io/rancher/klipper-lb:v0.4.17",
+    "resolved_image": "docker.io/rancher/klipper-lb@sha256:910944bb0bd94f060a82a56ca1ea1c577d3e49b3473a093a47a985f32e92d94a"
+  },
+  {
+    "namespace": "openbao",
+    "pod": "openbao-0",
+    "image": "quay.io/openbao/openbao:2.5.1",
+    "resolved_image": "quay.io/openbao/openbao@sha256:87d715029a47328172774638cabfeb04d5b356678d660621b796b6a671f93581"
+  },
+  {
+    "namespace": "openchoreo-control-plane",
+    "pod": "backstage-7d5fb4b784-twgzj",
+    "image": "ghcr.io/openchoreo/openchoreo-ui:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/openchoreo-ui@sha256:997f6605c620514a34557f64716830c845830119625edd1e13669d2637d3f79c"
+  },
+  {
+    "namespace": "openchoreo-control-plane",
+    "pod": "cluster-gateway-957686cdd-sbml8",
+    "image": "ghcr.io/openchoreo/cluster-gateway:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/cluster-gateway@sha256:a3486320d84c4dcbdccb6ecef09550b015d268c7002e504b221021a517cc0360"
+  },
+  {
+    "namespace": "openchoreo-control-plane",
+    "pod": "controller-manager-76d5658bc4-t6g5l",
+    "image": "ghcr.io/openchoreo/controller:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/controller@sha256:ce7e9d6394cd10bdd7d4f9f5746468b3f1f010b714b878a8a51051aac0b97863"
+  },
+  {
+    "namespace": "openchoreo-control-plane",
+    "pod": "event-forwarder-7b95d5b5b4-5ngzl",
+    "image": "ghcr.io/openchoreo/event-forwarder:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/event-forwarder@sha256:9030b624d60781aa6ec25ccf5d3ff2af229882439a517afe46083fbfe769da9b"
+  },
+  {
+    "namespace": "openchoreo-control-plane",
+    "pod": "gateway-default-5c5fb8f67-85spz",
+    "image": "cr.kgateway.dev/kgateway-dev/envoy-wrapper:v2.3.1",
+    "resolved_image": "cr.kgateway.dev/kgateway-dev/envoy-wrapper@sha256:ab0e238199b989235fb0a3d6e22c69f238e4f647a50dbb44b3c73c6d8f10abbe"
+  },
+  {
+    "namespace": "openchoreo-control-plane",
+    "pod": "kgateway-bddc564bf-vtlbh",
+    "image": "cr.kgateway.dev/kgateway-dev/kgateway:v2.3.1",
+    "resolved_image": "cr.kgateway.dev/kgateway-dev/kgateway@sha256:fe72209a3dfa735d1155cc8b7ba4605d0600a0b32ec515816052c678f2d5afbf"
+  },
+  {
+    "namespace": "openchoreo-control-plane",
+    "pod": "openchoreo-api-865d4fdc55-d2tlb",
+    "image": "ghcr.io/openchoreo/openchoreo-api:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/openchoreo-api@sha256:ed0fb79a93c55946a1b38b51fdf34ba9cccec0998a7befbdd62a4e3aae1ef63f"
+  },
+  {
+    "namespace": "openchoreo-data-plane",
+    "pod": "cluster-agent-dataplane-686c478cc5-h7rn8",
+    "image": "ghcr.io/openchoreo/cluster-agent:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/cluster-agent@sha256:de4907fcf4ffa6822dcbcaff876b02861bae0804c3aa86db6df64f918ef8451c"
+  },
+  {
+    "namespace": "openchoreo-data-plane",
+    "pod": "gateway-default-8656d99d74-vlb9q",
+    "image": "cr.kgateway.dev/kgateway-dev/envoy-wrapper:v2.3.1",
+    "resolved_image": "cr.kgateway.dev/kgateway-dev/envoy-wrapper@sha256:ab0e238199b989235fb0a3d6e22c69f238e4f647a50dbb44b3c73c6d8f10abbe"
+  },
+  {
+    "namespace": "openchoreo-data-plane",
+    "pod": "openchoreo-remote-agent-router-5b7fc6bd6c-49jdk",
+    "image": "ghcr.io/openchoreo/remote-agent-router:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/remote-agent-router@sha256:c55f6ce83d3fa1514403520abb585b49949d6406317fc8b39512935aaa11be6f"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "alertmanager-openchoreo-observability-0",
+    "image": "quay.io/prometheus/alertmanager:v0.34.1",
+    "resolved_image": "quay.io/prometheus/alertmanager@sha256:e9733bafb1bdef9b00e25a21f8f99dc26a22224bf16641ad754d1649f4c3357a"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "alertmanager-openchoreo-observability-0",
+    "image": "quay.io/prometheus-operator/prometheus-config-reloader:v0.94.1",
+    "resolved_image": "quay.io/prometheus-operator/prometheus-config-reloader@sha256:06b52bd4dbe3ed6dd5905aadaf8b9987d9da4c31d37bb86deaadae68cee2d26b"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "cluster-agent-observabilityplane-7df8658f89-7pl8g",
+    "image": "ghcr.io/openchoreo/cluster-agent:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/cluster-agent@sha256:de4907fcf4ffa6822dcbcaff876b02861bae0804c3aa86db6df64f918ef8451c"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "controller-manager-66ff9cc7f8-qc75b",
+    "image": "ghcr.io/openchoreo/controller:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/controller@sha256:ce7e9d6394cd10bdd7d4f9f5746468b3f1f010b714b878a8a51051aac0b97863"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "events-collector-dcd5c6c4c-n9s9w",
+    "image": "ghcr.io/openchoreo/observability-events-otel-collector:0.1.2",
+    "resolved_image": "ghcr.io/openchoreo/observability-events-otel-collector@sha256:2ac7562b98dfb9c1837593dbc585f279856f15cb6c52f438621dd82d313dcc75"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "fluent-bit-xtdcl",
+    "image": "cr.fluentbit.io/fluent/fluent-bit:5.1.5",
+    "resolved_image": "cr.fluentbit.io/fluent/fluent-bit@sha256:2740f387f6e68fab66d28e4fa6a853387b9cab6ffb4cb78958f69bba4eb0e7b4"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "gateway-default-5d878c98b8-7hvv8",
+    "image": "cr.kgateway.dev/kgateway-dev/envoy-wrapper:v2.3.1",
+    "resolved_image": "cr.kgateway.dev/kgateway-dev/envoy-wrapper@sha256:ab0e238199b989235fb0a3d6e22c69f238e4f647a50dbb44b3c73c6d8f10abbe"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "kube-state-metrics-5bbd7df8cc-8kllk",
+    "image": "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0",
+    "resolved_image": "registry.k8s.io/kube-state-metrics/kube-state-metrics@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "logs-adapter-opensearch-5dd48f854b-x5smf",
+    "image": "cr.openchoreo.dev/openchoreo/observability-logs-opensearch-adapter:0.7.0",
+    "resolved_image": "cr.openchoreo.dev/openchoreo/observability-logs-opensearch-adapter@sha256:a3921d5aec41452f3a9a440325bc64c4a73dd3e139bac66032bf226b0a86eaaf"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "metrics-adapter-prometheus-59ddc4f75-8dszn",
+    "image": "cr.openchoreo.dev/openchoreo/observability-metrics-prometheus-adapter:0.8.0",
+    "resolved_image": "cr.openchoreo.dev/openchoreo/observability-metrics-prometheus-adapter@sha256:97e67d24a826e1e6ab01517dab08ef84306c856b74a37badfc9d5f9b83b49f35"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "observer-6575b7cd4c-vjl5h",
+    "image": "ghcr.io/openchoreo/observer:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/observer@sha256:58f27ddf5ff2d701b92178ad552bfb069e1a55811dfea411b83cf61fcb680be1"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "opensearch-master-0",
+    "image": "docker.io/opensearchproject/opensearch:3.3.0",
+    "resolved_image": "docker.io/opensearchproject/opensearch@sha256:d96afaf6cbd2a6a3695aeb2f1d48c9a16ad5c8918eb849e5cbf43475f0f8e146"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "opensearch-setup-logs-2-vxqjw",
+    "image": "cr.openchoreo.dev/openchoreo/observability-logs-opensearch-setup:0.7.0",
+    "resolved_image": "cr.openchoreo.dev/openchoreo/observability-logs-opensearch-setup@sha256:4c1b5bef4e4eee94ad965146371fbc81e123bc1e435c530d177f42024bb257f3"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "opensearch-setup-tracing-nj4k2",
+    "image": "cr.openchoreo.dev/openchoreo/observability-tracing-opensearch-setup:0.8.0",
+    "resolved_image": "cr.openchoreo.dev/openchoreo/observability-tracing-opensearch-setup@sha256:dfb2305dcfd799c4476aa6915c815da4e5239539e2e8c5f4bc17fae0325c6df0"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "opentelemetry-collector-5f5995f84d-62vcm",
+    "image": "docker.io/otel/opentelemetry-collector-contrib:0.163.2",
+    "resolved_image": "docker.io/otel/opentelemetry-collector-contrib@sha256:7f22d2a6748110ffb6a59bc0df448bccbf501cdb667d610ede4c61d3863d5849"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "prometheus-openchoreo-observability-0",
+    "image": "quay.io/prometheus-operator/prometheus-config-reloader:v0.94.1",
+    "resolved_image": "quay.io/prometheus-operator/prometheus-config-reloader@sha256:06b52bd4dbe3ed6dd5905aadaf8b9987d9da4c31d37bb86deaadae68cee2d26b"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "prometheus-openchoreo-observability-0",
+    "image": "quay.io/prometheus/prometheus:v3.15.1-distroless",
+    "resolved_image": "quay.io/prometheus/prometheus@sha256:451a845bae1d51622b41af1780eb2ad911bbb79a9855bc8e9bb67fabbc03f934"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "prometheus-operator-bdccf875b-xg4nx",
+    "image": "quay.io/prometheus-operator/prometheus-operator:v0.94.1",
+    "resolved_image": "quay.io/prometheus-operator/prometheus-operator@sha256:7c88d4e7bae63bd8d0f8da986054337c23b4472fa8d3c6817f5bc4b8407a2d6a"
+  },
+  {
+    "namespace": "openchoreo-observability-plane",
+    "pod": "tracing-adapter-opensearch-8667f468f-s5xbb",
+    "image": "cr.openchoreo.dev/openchoreo/observability-tracing-opensearch-adapter:0.8.0",
+    "resolved_image": "cr.openchoreo.dev/openchoreo/observability-tracing-opensearch-adapter@sha256:57a13f88cd17c2316137be5c82a4c9fa826b878f6eddb99e0f6a289f7b5deae2"
+  },
+  {
+    "namespace": "openchoreo-workflow-plane",
+    "pod": "argo-workflow-controller-6fb8799b-xfz9r",
+    "image": "quay.io/argoproj/workflow-controller:v4.0.8",
+    "resolved_image": "quay.io/argoproj/workflow-controller@sha256:7a156419f80285859fc8f859927b6cc249f0d128e161e080dc17fca8fcbbceb6"
+  },
+  {
+    "namespace": "openchoreo-workflow-plane",
+    "pod": "cluster-agent-workflowplane-bf4cdc749-v9sb6",
+    "image": "ghcr.io/openchoreo/cluster-agent:v1.3.3",
+    "resolved_image": "ghcr.io/openchoreo/cluster-agent@sha256:de4907fcf4ffa6822dcbcaff876b02861bae0804c3aa86db6df64f918ef8451c"
+  },
+  {
+    "namespace": "openchoreo-workflow-plane",
+    "pod": "registry-57f47f4fcd-j2rf5",
+    "image": "docker.io/library/registry:3.0.0",
+    "resolved_image": "docker.io/library/registry@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e"
+  },
+  {
+    "namespace": "thunder",
+    "pod": "thunder-deployment-74fdc5765f-5l7x2",
+    "image": "ghcr.io/thunder-id/thunderid:1.0.1",
+    "resolved_image": "ghcr.io/thunder-id/thunderid@sha256:d3c0613ff447a551fd440768a15bdfb6668948e80809cbb50f82d6752f22ab3e"
+  },
+  {
+    "namespace": "workflows-default",
+    "pod": "greeting-service-build-01-build-image-3231842688",
+    "image": "ghcr.io/openchoreo/podman-runner:v1.2",
+    "resolved_image": "ghcr.io/openchoreo/podman-runner@sha256:779064c9ec8f45be4e950fe2aa2042b4bc911fd0037c38d6415482b5c7aa61da"
+  },
+  {
+    "namespace": "workflows-default",
+    "pod": "greeting-service-build-01-build-image-3231842688",
+    "image": "quay.io/argoproj/argoexec:v4.0.8",
+    "resolved_image": "quay.io/argoproj/argoexec@sha256:86a965d7eea176959351156e24f3a2fa8d8e342e477ef425009af95a12e3fe87"
+  },
+  {
+    "namespace": "workflows-default",
+    "pod": "greeting-service-build-01-checkout-3833464667",
+    "image": "docker.io/alpine/git:v2.52.0",
+    "resolved_image": "docker.io/alpine/git@sha256:4a0e72d49596a1f5d3701aeedafdadc5c0da4062be4657c7bdc4017387f591cc"
+  },
+  {
+    "namespace": "workflows-default",
+    "pod": "greeting-service-build-01-checkout-3833464667",
+    "image": "quay.io/argoproj/argoexec:v4.0.8",
+    "resolved_image": "quay.io/argoproj/argoexec@sha256:86a965d7eea176959351156e24f3a2fa8d8e342e477ef425009af95a12e3fe87"
+  },
+  {
+    "namespace": "workflows-default",
+    "pod": "greeting-service-build-01-generate-workload-cr-1096425937",
+    "image": "ghcr.io/openchoreo/podman-runner:v1.2",
+    "resolved_image": "ghcr.io/openchoreo/podman-runner@sha256:779064c9ec8f45be4e950fe2aa2042b4bc911fd0037c38d6415482b5c7aa61da"
+  },
+  {
+    "namespace": "workflows-default",
+    "pod": "greeting-service-build-01-generate-workload-cr-1096425937",
+    "image": "quay.io/argoproj/argoexec:v4.0.8",
+    "resolved_image": "quay.io/argoproj/argoexec@sha256:86a965d7eea176959351156e24f3a2fa8d8e342e477ef425009af95a12e3fe87"
+  },
+  {
+    "namespace": "workflows-default",
+    "pod": "greeting-service-build-01-publish-image-131424404",
+    "image": "ghcr.io/openchoreo/podman-runner:v1.2",
+    "resolved_image": "ghcr.io/openchoreo/podman-runner@sha256:779064c9ec8f45be4e950fe2aa2042b4bc911fd0037c38d6415482b5c7aa61da"
+  },
+  {
+    "namespace": "workflows-default",
+    "pod": "greeting-service-build-01-publish-image-131424404",
+    "image": "quay.io/argoproj/argoexec:v4.0.8",
+    "resolved_image": "quay.io/argoproj/argoexec@sha256:86a965d7eea176959351156e24f3a2fa8d8e342e477ef425009af95a12e3fe87"
+  }
+]

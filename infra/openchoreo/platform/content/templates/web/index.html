@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Моё приложение · AI Forge</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f1f6f5;
+        color: #18342f;
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 8vh auto;
+        padding: 28px;
+      }
+      header {
+        font-size: 12px;
+        letter-spacing: 2px;
+        color: #49766c;
+      }
+      h1 {
+        font-size: clamp(32px, 6vw, 52px);
+        line-height: 1.1;
+        letter-spacing: -2px;
+      }
+      section {
+        background: white;
+        border: 1px solid #d7e5df;
+        border-radius: 16px;
+        padding: 28px;
+        margin-top: 30px;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+      }
+      input,
+      button {
+        font: inherit;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-top: 10px;
+      }
+      input {
+        border: 1px solid #b4cfc4;
+        max-width: 100%;
+        width: 100%;
+      }
+      button {
+        background: #117a66;
+        color: white;
+        border: 0;
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #d79935;
+        outline-offset: 3px;
+      }
+      output {
+        display: block;
+        margin-top: 20px;
+      }
+      footer {
+        font-size: 12px;
+        color: #59766e;
+        margin-top: 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>AI FORGE / WEB STARTER</header>
+      <h1>Приложение начинается здесь.</h1>
+      <p>
+        Локальная статическая страница. Без внешних ресурсов, библиотек и
+        ключей.
+      </p>
+      <section>
+        <h2>Проверьте взаимодействие</h2>
+        <form id="hello-form">
+          <label for="name">Как к вам обращаться?</label
+          ><input
+            id="name"
+            maxlength="100"
+            required
+            autocomplete="given-name"
+            placeholder="Ваше имя"
+          /><button type="submit">Поздороваться</button>
+        </form>
+        <output id="result" aria-live="polite"
+          >Введите имя и отправьте форму.</output
+        >
+      </section>
+      <footer>
+        HTML + CSS + JavaScript · порт 8080 · исходники принадлежат вам
+      </footer>
+    </main>
+    <script>
+      "use strict";
+      document
+        .getElementById("hello-form")
+        .addEventListener("submit", function (event) {
+          event.preventDefault();
+          document.getElementById("result").textContent =
+            "Привет, " +
+            document.getElementById("name").value.trim() +
+            "! Страница работает.";
+        });
+    </script>
+  </body>
+</html>

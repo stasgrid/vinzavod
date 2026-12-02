@@ -1,0 +1,10 @@
+Host e2b-vm
+    HostName 127.0.0.1
+    Port 12222
+    User e2bops
+    IdentityFile ~/.local/share/software-factory/e2b-embed/vm/vm-ops
+    UserKnownHostsFile ~/.local/share/software-factory/e2b-embed/vm/known_hosts
+    StrictHostKeyChecking yes
+    IdentitiesOnly yes
+    ConnectTimeout 4
+    BatchMode yes

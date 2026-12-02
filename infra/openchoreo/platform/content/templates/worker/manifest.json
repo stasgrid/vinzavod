@@ -1,0 +1,1 @@
+{"name":"Background worker","description":"Периодическая проверка реального overview API. Python stdlib, bearer из secret env, timeout, безопасные JSON-логи и корректная остановка."}

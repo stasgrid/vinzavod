@@ -1,0 +1,11 @@
+{
+  "context": "k3d-openchoreo",
+  "control_namespace": "default",
+  "entrypoint": "http://ai.localhost:19080",
+  "application_image": "host.k3d.internal:10082/ai-platform/workbench@sha256:REPLACE_WITH_VERIFIED_DIGEST",
+  "private_settings": "../private/ai-platform.json",
+  "chat_model": "qwen3:0.6b",
+  "embedding_model": "qwen3-embedding:0.6b",
+  "embedding_dimensions": 1024,
+  "note": "Reference inventory, not a secrets file or an input to the deployment CLI. Runtime discovery is written to generated/runtime.json."
+}

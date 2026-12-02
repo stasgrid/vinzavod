@@ -1,0 +1,295 @@
+# Area 3: Resources (Postgres, Valkey, NATS) for ai-pdlc-showcase.
+# Bound in development only because the single k3d node is at its 110-pod kubelet limit.
+# After raising max-pods (see README-demo.txt) apply 03b-resources-staging-prod.yaml.
+# After apply, pin releases: ./pin-resource-releases.sh
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceType
+metadata:
+  name: valkey-cache
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Valkey кэш (без пароля, только внутри кластера)
+    openchoreo.dev/description: 'Namespaced-копия платформенного ClusterResourceType valkey без requirepass: Redis-клиент sample-приложения принимает только host:port'
+spec:
+  environmentConfigs:
+    openAPIV3Schema:
+      properties:
+        adminEnabled:
+          default: false
+          type: boolean
+        memory:
+          default: 128Mi
+          type: string
+      type: object
+  outputs:
+  - name: host
+    value: ${metadata.name}.${metadata.namespace}.svc.cluster.local
+  - name: port
+    value: '6379'
+  - name: password
+    secretKeyRef:
+      key: password
+      name: ${metadata.name}-creds
+  - name: url
+    secretKeyRef:
+      key: url
+      name: ${metadata.name}-creds
+  - name: connectionString
+    secretKeyRef:
+      key: connectionString
+      name: ${metadata.name}-creds
+  - name: adminURL
+    value: "${environmentConfigs.adminEnabled\n  ? (has(gateway.ingress.external.https)\n      ? \"https://\" + metadata.resourceName + \"-admin-\" + metadata.environmentName + \"-\" + metadata.resourceNamespace\
+      \ + \".\" + gateway.ingress.external.https.host + \":\" + string(gateway.ingress.external.https.port) + \"/\"\n      : has(gateway.ingress.external.http)\n          ? \"http://\" + metadata.resourceName\
+      \ + \"-admin-\" + metadata.environmentName + \"-\" + metadata.resourceNamespace + \".\" + gateway.ingress.external.http.host + \":\" + string(gateway.ingress.external.http.port) + \"/\"\n        \
+      \  : \"no-gateway-configured\")\n  : \"disabled\"}"
+  resources:
+  - id: password-generator
+    template:
+      apiVersion: generators.external-secrets.io/v1alpha1
+      kind: Password
+      metadata:
+        labels: ${metadata.labels}
+        name: ${metadata.name}-creds
+        namespace: ${metadata.namespace}
+      spec:
+        allowRepeat: true
+        digits: 8
+        length: 32
+        noUpper: false
+        symbols: 0
+  - id: creds
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        labels: ${metadata.labels}
+        name: ${metadata.name}-creds
+        namespace: ${metadata.namespace}
+      spec:
+        dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: ${metadata.name}-creds
+        refreshInterval: '0'
+        target:
+          creationPolicy: Owner
+          name: ${metadata.name}-creds
+          template:
+            data:
+              connectionString: ${metadata.name}.${metadata.namespace}.svc.cluster.local:6379,password={{ .password }}
+              password: '{{ .password }}'
+              url: redis://:{{ .password }}@${metadata.name}.${metadata.namespace}.svc.cluster.local:6379
+            type: Opaque
+  - id: service
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        labels: ${metadata.labels}
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+      spec:
+        ports:
+        - name: valkey
+          port: 6379
+          targetPort: 6379
+        selector:
+          app: ${metadata.name}
+  - id: statefulset
+    readyWhen: ${has(applied.statefulset.status.readyReplicas) && has(applied.statefulset.status.replicas) && applied.statefulset.status.readyReplicas == applied.statefulset.status.replicas && applied.statefulset.status.replicas
+      > 0}
+    template:
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        labels: ${metadata.labels}
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: ${metadata.name}
+        serviceName: ${metadata.name}
+        template:
+          metadata:
+            labels:
+              app: ${metadata.name}
+          spec:
+            containers:
+            - args:
+              - --save
+              - ''
+              - --appendonly
+              - 'no'
+              env:
+              - name: VALKEY_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    key: password
+                    name: ${metadata.name}-creds
+              image: valkey/valkey:8-alpine
+              name: valkey
+              ports:
+              - containerPort: 6379
+                name: valkey
+              resources:
+                limits:
+                  memory: ${environmentConfigs.memory}
+                requests:
+                  memory: 16Mi
+                  cpu: 10m
+  - id: admin-deployment
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        labels: ${metadata.labels}
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: ${metadata.name}-admin
+        template:
+          metadata:
+            labels:
+              app: ${metadata.name}-admin
+          spec:
+            containers:
+            - env:
+              - name: REDIS_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    key: password
+                    name: ${metadata.name}-creds
+              - name: REDIS_HOSTS
+                value: ${metadata.resourceName}:${metadata.name}:6379:0:$(REDIS_PASSWORD)
+              image: rediscommander/redis-commander:latest
+              name: redis-commander
+              ports:
+              - containerPort: 8081
+                name: http
+  - id: admin-service
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        labels: ${metadata.labels}
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+      spec:
+        ports:
+        - name: http
+          port: 8081
+          targetPort: 8081
+        selector:
+          app: ${metadata.name}-admin
+  - id: admin-route
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        labels: ${metadata.labels}
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+      spec:
+        hostnames: "${[gateway.ingress.external.?http, gateway.ingress.external.?https]\n  .filter(g, g.hasValue()).map(g, g.value().host).distinct()\n  .map(h, metadata.resourceName + \"-admin-\" + metadata.environmentName\
+          \ + \"-\" + metadata.resourceNamespace + \".\" + h)}\n"
+        parentRefs:
+        - name: ${gateway.ingress.external.name}
+          namespace: ${gateway.ingress.external.namespace}
+        rules:
+        - backendRefs:
+          - name: ${metadata.name}-admin
+            port: 8081
+  retainPolicy: Delete
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Resource
+metadata:
+  name: snip-db
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Snip DB · PostgreSQL
+    openchoreo.dev/description: 'Postgres 16: таблицы urls и clicks, схема создаётся через initSQL при первом старте'
+spec:
+  owner:
+    projectName: ai-pdlc-showcase
+  type:
+    kind: ClusterResourceType
+    name: postgres
+  parameters:
+    database: urlshortener
+    initSQL: "CREATE TABLE IF NOT EXISTS urls (\n    id SERIAL PRIMARY KEY,\n    short_code VARCHAR(20) UNIQUE NOT NULL,\n    original_url TEXT NOT NULL,\n    title TEXT DEFAULT '',\n    favicon_url TEXT\
+      \ DEFAULT '',\n    username VARCHAR(100) NOT NULL,\n    click_count BIGINT DEFAULT 0,\n    created_at TIMESTAMPTZ DEFAULT NOW(),\n    updated_at TIMESTAMPTZ DEFAULT NOW()\n);\nCREATE INDEX IF NOT\
+      \ EXISTS idx_urls_username ON urls(username);\nCREATE INDEX IF NOT EXISTS idx_urls_short_code ON urls(short_code);\n\nCREATE TABLE IF NOT EXISTS clicks (\n    id SERIAL PRIMARY KEY,\n    short_code\
+      \ VARCHAR(20) NOT NULL REFERENCES urls(short_code) ON DELETE CASCADE,\n    clicked_at TIMESTAMPTZ DEFAULT NOW()\n);\nCREATE INDEX IF NOT EXISTS idx_clicks_short_code ON clicks(short_code);\nCREATE\
+      \ INDEX IF NOT EXISTS idx_clicks_clicked_at ON clicks(clicked_at);\n"
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Resource
+metadata:
+  name: snip-cache
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Snip Cache · Valkey
+    openchoreo.dev/description: Кэш редиректов и счётчиков кликов (Valkey 8)
+spec:
+  owner:
+    projectName: ai-pdlc-showcase
+  type:
+    kind: ResourceType
+    name: valkey-cache
+  parameters: {}
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Resource
+metadata:
+  name: snip-events
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Snip Events · NATS
+    openchoreo.dev/description: Шина событий NATS 2.10 для аналитики (токен-авторизация)
+spec:
+  owner:
+    projectName: ai-pdlc-showcase
+  type:
+    kind: ClusterResourceType
+    name: nats
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-db-development
+  namespace: default
+spec:
+  environment: development
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-db
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 192Mi
+    adminEnabled: false
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-cache-development
+  namespace: default
+spec:
+  environment: development
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-cache
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 64Mi

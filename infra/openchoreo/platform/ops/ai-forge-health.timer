@@ -1,0 +1,11 @@
+[Unit]
+Description=AI Forge health and safe maintenance recovery
+
+[Timer]
+OnBootSec=2m
+OnUnitActiveSec=5m
+AccuracySec=30s
+Unit=ai-forge-health.service
+
+[Install]
+WantedBy=timers.target

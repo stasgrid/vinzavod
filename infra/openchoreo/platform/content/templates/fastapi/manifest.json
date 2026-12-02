@@ -1,0 +1,1 @@
+{"name":"FastAPI service","description":"HTTP-сервис на Python: health check, типизированный /hello и OpenAPI. Порт 8080, непривилегированный контейнер."}

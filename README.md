@@ -20,6 +20,16 @@
 
 Манифесты приложений для OpenChoreo фабрика формирует во время выпуска. Для развёртывания самого портала и Rust-движка предусмотрен отдельный [манифест Kubernetes](deploy/k8s/software-factory.yaml).
 
+## Локальный стенд
+
+| Компонент | Материалы в репозитории |
+| --- | --- |
+| OpenChoreo 1.3.3 | [Подготовка k3d и настройки установки](infra/openchoreo/README.md) · [AI/ML-платформа и SSO](infra/openchoreo/platform) · [Демопроект и продвижение релизов](infra/demo-openchoreo/README.md) |
+| E2B Embed | [KVM-машина, Compose, службы и подключение к фабрике](infra/e2b/README.md) |
+| OpenHands SDK 1.62.0 | [Автономный запуск SDK-адаптера](agent_runtime/README.md) · [Пример окружения для Ollama](agent_runtime/runtime.env.example) · [Зависимости](requirements-agent.txt) |
+
+OpenHands — отдельный путь генерации, который можно запустить через `python -m agent_runtime`. Основной конвейер разработки использует роли из `factory/swarm.py` и проверяет приложения в E2B.
+
 ## Что посмотреть в демо
 
 | Раздел портала | Что можно сделать |

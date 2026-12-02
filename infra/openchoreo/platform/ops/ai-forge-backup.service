@@ -1,0 +1,17 @@
+# Render with: python -m deploy.healthcheck install-systemd
+[Unit]
+Description=AI Forge verified encrypted cold backup (private local logs)
+
+[Service]
+Type=oneshot
+WorkingDirectory=@@ROOT@@
+ExecStart=@@BACKUP@@
+UMask=0077
+TimeoutStartSec=3600
+TimeoutStopSec=420
+KillMode=mixed
+NoNewPrivileges=true
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=append:@@LOGS@@/backup.log
+StandardError=append:@@LOGS@@/backup.log

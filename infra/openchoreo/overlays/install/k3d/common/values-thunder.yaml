@@ -1,0 +1,111 @@
+fullnameOverride: thunder
+httproute:
+  enabled: true
+  parentRefs:
+  - name: gateway-default
+    namespace: openchoreo-control-plane
+  hostnames:
+  - thunder.openchoreo.localhost
+ingress:
+  enabled: false
+deployment:
+  replicaCount: 1
+hpa:
+  enabled: false
+configuration:
+  server:
+    httpOnly: true
+    publicUrl: http://thunder.openchoreo.localhost:18080
+  gateClient:
+    hostname: thunder.openchoreo.localhost
+    port: 18080
+    scheme: http
+  database:
+    config:
+      type: sqlite
+    runtime_transient:
+      type: sqlite
+    entity:
+      type: sqlite
+    runtime_persistent:
+      type: sqlite
+  passkey:
+    allowedOrigins:
+    - http://openchoreo.localhost:18080
+setup:
+  enabled: true
+  admin:
+    passwordRef:
+      name: thunder-admin-private
+      key: password
+  extraVolumes:
+  - name: bootstrap-private
+    secret:
+      secretName: thunder-bootstrap-private
+      defaultMode: 420
+  extraVolumeMounts:
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/48-csp.yaml
+    subPath: 48-csp.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/49-cors.yaml
+    subPath: 49-cors.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/50-user-schema-and-users.yaml
+    subPath: 50-user-schema-and-users.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/51-backstage-app.yaml
+    subPath: 51-backstage-app.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/52-default-apps.yaml
+    subPath: 52-default-apps.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/53-rca-agent-client.yaml
+    subPath: 53-rca-agent-client.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/54-cli-app.yaml
+    subPath: 54-cli-app.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/55-system-app.yaml
+    subPath: 55-system-app.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/56-user-mcp-app.yaml
+    subPath: 56-user-mcp-app.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/57-service-mcp-app.yaml
+    subPath: 57-service-mcp-app.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/58-workload-publisher-app.yaml
+    subPath: 58-workload-publisher-app.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/59-openchoreo-observer-app.yaml
+    subPath: 59-openchoreo-observer-app.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/60-finops-agent-client.yaml
+    subPath: 60-finops-agent-client.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/61-mcp-e2e-subject-app.yaml
+    subPath: 61-mcp-e2e-subject-app.yaml
+    readOnly: true
+  - name: bootstrap-private
+    mountPath: /opt/thunderid/bootstrap/62-openchoreo-resource-servers.yaml
+    subPath: 62-openchoreo-resource-servers.yaml
+    readOnly: true
+bootstrap:
+  scripts: {}
+persistence:
+  enabled: true
+  size: 2Gi

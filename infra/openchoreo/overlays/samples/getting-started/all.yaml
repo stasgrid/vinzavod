@@ -1,0 +1,3603 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterProjectType
+metadata:
+  name: default
+  annotations:
+    openchoreo.dev/display-name: Default Project Type
+    openchoreo.dev/description: Minimal project type that provisions only the cell namespace per environment. Per-environment
+      labels and annotations can be added to the namespace via ProjectReleaseBinding.spec.environmentConfigs (namespaceLabels,
+      namespaceAnnotations). Use as the starting template when no additional shared infrastructure (NetworkPolicies, ResourceQuotas,
+      baseline RBAC) is needed.
+  labels:
+    openchoreo.dev/name: default
+spec:
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        namespaceLabels:
+          type: object
+          additionalProperties:
+            type: string
+          default: {}
+        namespaceAnnotations:
+          type: object
+          additionalProperties:
+            type: string
+          default: {}
+  resources:
+  - id: cell-namespace
+    template:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: ${metadata.namespace}
+        labels: ${oc_merge(metadata.labels, environmentConfigs.namespaceLabels)}
+        annotations: ${environmentConfigs.namespaceAnnotations}
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Project
+metadata:
+  name: default
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Default Project
+    openchoreo.dev/description: Your first project to get started
+  labels:
+    openchoreo.dev/name: default
+spec:
+  deploymentPipelineRef:
+    name: default
+  type:
+    kind: ClusterProjectType
+    name: default
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ProjectReleaseBinding
+metadata:
+  name: default-development
+  namespace: default
+  labels:
+    openchoreo.dev/project: default
+    openchoreo.dev/environment: development
+spec:
+  owner:
+    projectName: default
+  environment: development
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ProjectReleaseBinding
+metadata:
+  name: default-staging
+  namespace: default
+  labels:
+    openchoreo.dev/project: default
+    openchoreo.dev/environment: staging
+spec:
+  owner:
+    projectName: default
+  environment: staging
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ProjectReleaseBinding
+metadata:
+  name: default-production
+  namespace: default
+  labels:
+    openchoreo.dev/project: default
+    openchoreo.dev/environment: production
+spec:
+  owner:
+    projectName: default
+  environment: production
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: DeploymentPipeline
+metadata:
+  name: default
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Default Pipeline
+    openchoreo.dev/description: Standard deployment pipeline with dev, staging, and prod environments
+  labels:
+    openchoreo.dev/name: default
+spec:
+  promotionPaths:
+  - sourceEnvironmentRef:
+      name: development
+    targetEnvironmentRefs:
+    - name: staging
+  - sourceEnvironmentRef:
+      name: staging
+    targetEnvironmentRefs:
+    - name: production
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Environment
+metadata:
+  name: development
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Development
+    openchoreo.dev/description: Development
+  labels:
+    openchoreo.dev/name: development
+spec:
+  dataPlaneRef:
+    kind: ClusterDataPlane
+    name: default
+  isProduction: false
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Environment
+metadata:
+  name: staging
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Staging
+    openchoreo.dev/description: Staging
+  labels:
+    openchoreo.dev/name: staging
+spec:
+  dataPlaneRef:
+    kind: ClusterDataPlane
+    name: default
+  isProduction: false
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Environment
+metadata:
+  name: production
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: Production
+    openchoreo.dev/description: Production
+  labels:
+    openchoreo.dev/name: production
+spec:
+  dataPlaneRef:
+    kind: ClusterDataPlane
+    name: default
+  isProduction: true
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  name: worker
+  annotations:
+    openchoreo.dev/description: A long-running background or event-driven component with no endpoints
+spec:
+  workloadType: deployment
+  allowedWorkflows:
+  - kind: ClusterWorkflow
+    name: paketo-buildpacks-builder
+  - kind: ClusterWorkflow
+    name: gcp-buildpacks-builder
+  - kind: ClusterWorkflow
+    name: dockerfile-builder
+  - kind: ClusterWorkflow
+    name: ballerina-buildpack-builder
+  allowedTraits:
+  - kind: ClusterTrait
+    name: health-probes
+  - kind: ClusterTrait
+    name: horizontal-pod-autoscaler
+  - kind: ClusterTrait
+    name: observability-alert-rule
+  - kind: ClusterTrait
+    name: persistent-volume-claim
+  - kind: ClusterTrait
+    name: vertical-pod-autoscaler
+  validations:
+  - rule: ${size(workload.endpoints) == 0}
+    message: Worker components must not have endpoints. Use 'deployment/service' for components with endpoints.
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      $defs:
+        ResourceQuantity:
+          type: object
+          default: {}
+          properties:
+            cpu:
+              type: string
+              default: 100m
+            memory:
+              type: string
+              default: 256Mi
+        ResourceRequirements:
+          type: object
+          properties:
+            requests:
+              $ref: '#/$defs/ResourceQuantity'
+            limits:
+              $ref: '#/$defs/ResourceQuantity'
+          default: {}
+      properties:
+        replicas:
+          type: integer
+          default: 1
+          minimum: 0
+        resources:
+          $ref: '#/$defs/ResourceRequirements'
+        imagePullPolicy:
+          type: string
+          default: IfNotPresent
+          enum:
+          - Always
+          - IfNotPresent
+          - Never
+  resources:
+  - id: deployment
+    template:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        replicas: ${environmentConfigs.replicas}
+        selector:
+          matchLabels: ${metadata.podSelectors}
+        template:
+          metadata:
+            labels: ${metadata.podSelectors}
+          spec:
+            containers:
+            - name: main
+              image: ${workload.container.image}
+              imagePullPolicy: ${environmentConfigs.imagePullPolicy}
+              command: '${has(workload.container.command) ? workload.container.command : oc_omit()}
+
+                '
+              args: '${has(workload.container.args) ? workload.container.args : oc_omit()}
+
+                '
+              resources:
+                requests:
+                  cpu: ${environmentConfigs.resources.requests.cpu}
+                  memory: ${environmentConfigs.resources.requests.memory}
+                limits:
+                  cpu: ${environmentConfigs.resources.limits.cpu}
+                  memory: ${environmentConfigs.resources.limits.memory}
+              env: ${dependencies.toContainerEnvs()}
+              envFrom: ${configurations.toContainerEnvFrom()}
+              volumeMounts: ${configurations.toContainerVolumeMounts() + dependencies.toContainerVolumeMounts()}
+            volumes: ${configurations.toVolumes() + dependencies.toVolumes()}
+  - id: env-config
+    forEach: ${configurations.toConfigEnvsByContainer()}
+    var: envConfig
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${envConfig.resourceName}
+        namespace: ${metadata.namespace}
+      data: '${envConfig.envs.transformMapEntry(index, env, {env.name: env.value})}
+
+        '
+  - id: file-config
+    forEach: ${configurations.toConfigFileList()}
+    var: config
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${config.resourceName}
+        namespace: ${metadata.namespace}
+      data:
+        ${config.name}: '${config.value}
+
+          '
+  - id: secret-env-external
+    forEach: ${configurations.toSecretEnvsByContainer()}
+    var: secretEnv
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${secretEnv.resourceName}
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${dataplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${secretEnv.resourceName}
+          creationPolicy: Owner
+        data: "${secretEnv.envs.map(secret, {\n  \"secretKey\": secret.name,\n  \"remoteRef\": {\n    \"key\": secret.remoteRef.key,\n\
+          \    ?\"property\": secret.remoteRef.?property\n  }\n})}\n"
+  - id: secret-file-external
+    forEach: ${configurations.toSecretFileList()}
+    var: file
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${file.resourceName}
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${dataplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${file.resourceName}
+          creationPolicy: Owner
+        data:
+        - secretKey: ${file.name}
+          remoteRef:
+            key: ${file.remoteRef.key}
+            property: '${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+
+              '
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  name: service
+  annotations:
+    openchoreo.dev/description: A long-running request-serving component with one or more endpoints
+spec:
+  workloadType: deployment
+  allowedWorkflows:
+  - kind: ClusterWorkflow
+    name: paketo-buildpacks-builder
+  - kind: ClusterWorkflow
+    name: gcp-buildpacks-builder
+  - kind: ClusterWorkflow
+    name: dockerfile-builder
+  - kind: ClusterWorkflow
+    name: ballerina-buildpack-builder
+  allowedTraits:
+  - kind: ClusterTrait
+    name: health-probes
+  - kind: ClusterTrait
+    name: horizontal-pod-autoscaler
+  - kind: ClusterTrait
+    name: observability-alert-rule
+  - kind: ClusterTrait
+    name: persistent-volume-claim
+  - kind: ClusterTrait
+    name: vertical-pod-autoscaler
+  validations:
+  - rule: ${size(workload.endpoints) > 0}
+    message: Service components must have at least one endpoint. Use 'deployment/worker' for components without endpoints.
+  - rule: "${workload.endpoints.exists(name, ep, \"external\" in ep.visibility)\n  ? has(gateway.ingress) && has(gateway.ingress.external)\n\
+      \  : true}"
+    message: Endpoints with 'external' visibility require gateway.ingress.external to be configured on the Environment or
+      DataPlane.
+  - rule: "${workload.endpoints.exists(name, ep, \"internal\" in ep.visibility)\n  ? has(gateway.ingress) && has(gateway.ingress.internal)\n\
+      \  : true}"
+    message: Endpoints with 'internal' visibility require gateway.ingress.internal to be configured on the Environment or
+      DataPlane.
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      $defs:
+        ResourceQuantity:
+          type: object
+          default: {}
+          properties:
+            cpu:
+              type: string
+              default: 100m
+            memory:
+              type: string
+              default: 256Mi
+        ResourceRequirements:
+          type: object
+          properties:
+            requests:
+              $ref: '#/$defs/ResourceQuantity'
+            limits:
+              $ref: '#/$defs/ResourceQuantity'
+          default: {}
+      properties:
+        replicas:
+          type: integer
+          default: 1
+          minimum: 0
+        resources:
+          $ref: '#/$defs/ResourceRequirements'
+        imagePullPolicy:
+          type: string
+          default: IfNotPresent
+          enum:
+          - Always
+          - IfNotPresent
+          - Never
+  resources:
+  - id: deployment
+    template:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        replicas: ${environmentConfigs.replicas}
+        selector:
+          matchLabels: ${metadata.podSelectors}
+        template:
+          metadata:
+            labels: ${metadata.podSelectors}
+          spec:
+            containers:
+            - name: main
+              image: ${workload.container.image}
+              imagePullPolicy: ${environmentConfigs.imagePullPolicy}
+              command: '${has(workload.container.command) ? workload.container.command : oc_omit()}
+
+                '
+              args: '${has(workload.container.args) ? workload.container.args : oc_omit()}
+
+                '
+              resources:
+                requests:
+                  cpu: ${environmentConfigs.resources.requests.cpu}
+                  memory: ${environmentConfigs.resources.requests.memory}
+                limits:
+                  cpu: ${environmentConfigs.resources.limits.cpu}
+                  memory: ${environmentConfigs.resources.limits.memory}
+              env: ${dependencies.toContainerEnvs()}
+              envFrom: ${configurations.toContainerEnvFrom()}
+              volumeMounts: ${configurations.toContainerVolumeMounts() + dependencies.toContainerVolumeMounts()}
+            volumes: ${configurations.toVolumes() + dependencies.toVolumes()}
+  - id: service
+    includeWhen: ${size(workload.endpoints) > 0}
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ${metadata.componentName}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        type: ClusterIP
+        selector: ${metadata.podSelectors}
+        ports: ${workload.toServicePorts()}
+  - id: httproute-external
+    forEach: ${workload.endpoints.transformMap(name, ep, "external" in ep.visibility && ep.type in ["HTTP", "GraphQL", "Websocket"],
+      ep)}
+    var: endpoint
+    template:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+        namespace: ${metadata.namespace}
+        labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility":
+          "external"})}'
+      spec:
+        parentRefs:
+        - name: ${gateway.ingress.external.name}
+          namespace: ${gateway.ingress.external.namespace}
+        hostnames: "${[gateway.ingress.external.?http, gateway.ingress.external.?https]\n  .filter(g, g.hasValue()).map(g,\
+          \ g.value().host).distinct()\n  .map(h, metadata.environmentName + \"-\" + metadata.componentNamespace + \".\" +\
+          \ h)}\n"
+        rules:
+        - matches:
+          - path:
+              type: PathPrefix
+              value: /${metadata.componentName}-${endpoint.key}
+          filters:
+          - type: URLRewrite
+            urlRewrite:
+              path:
+                type: ReplacePrefixMatch
+                replacePrefixMatch: ${endpoint.value.?basePath.orValue("/")}
+          - type: CORS
+            cors:
+              allowOrigins:
+              - '*'
+              allowMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - PATCH
+              - OPTIONS
+              - HEAD
+              allowHeaders:
+              - '*'
+              exposeHeaders:
+              - '*'
+              allowCredentials: false
+          backendRefs:
+          - name: ${metadata.componentName}
+            port: ${endpoint.value.port}
+  - id: httproute-internal
+    forEach: ${workload.endpoints.transformMap(name, ep, "internal" in ep.visibility && ep.type in ["HTTP", "GraphQL", "Websocket"],
+      ep)}
+    var: endpoint
+    template:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: ${oc_generate_name(metadata.componentName, endpoint.key, "internal")}
+        namespace: ${metadata.namespace}
+        labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility":
+          "internal"})}'
+      spec:
+        parentRefs:
+        - name: ${gateway.ingress.internal.name}
+          namespace: ${gateway.ingress.internal.namespace}
+        hostnames: "${[gateway.ingress.internal.?http, gateway.ingress.internal.?https]\n  .filter(g, g.hasValue()).map(g,\
+          \ g.value().host).distinct()\n  .map(h, metadata.environmentName + \"-\" + metadata.componentNamespace + \".\" +\
+          \ h)}\n"
+        rules:
+        - matches:
+          - path:
+              type: PathPrefix
+              value: /${metadata.componentName}-${endpoint.key}
+          filters:
+          - type: URLRewrite
+            urlRewrite:
+              path:
+                type: ReplacePrefixMatch
+                replacePrefixMatch: ${endpoint.value.?basePath.orValue("/")}
+          backendRefs:
+          - name: ${metadata.componentName}
+            port: ${endpoint.value.port}
+  - id: env-config
+    forEach: ${configurations.toConfigEnvsByContainer()}
+    var: envConfig
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${envConfig.resourceName}
+        namespace: ${metadata.namespace}
+      data: '${envConfig.envs.transformMapEntry(index, env, {env.name: env.value})}
+
+        '
+  - id: file-config
+    forEach: ${configurations.toConfigFileList()}
+    var: config
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${config.resourceName}
+        namespace: ${metadata.namespace}
+      data:
+        ${config.name}: '${config.value}
+
+          '
+  - id: secret-env-external
+    forEach: ${configurations.toSecretEnvsByContainer()}
+    var: secretEnv
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${secretEnv.resourceName}
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${dataplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${secretEnv.resourceName}
+          creationPolicy: Owner
+        data: "${secretEnv.envs.map(secret, {\n  \"secretKey\": secret.name,\n  \"remoteRef\": {\n    \"key\": secret.remoteRef.key,\n\
+          \    ?\"property\": secret.remoteRef.?property\n  }\n})}\n"
+  - id: secret-file-external
+    forEach: ${configurations.toSecretFileList()}
+    var: file
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${file.resourceName}
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${dataplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${file.resourceName}
+          creationPolicy: Owner
+        data:
+        - secretKey: ${file.name}
+          remoteRef:
+            key: ${file.remoteRef.key}
+            property: '${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+
+              '
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  name: web-application
+  annotations:
+    openchoreo.dev/description: A long-running component that serves web requests and exposes at least one HTTP endpoint
+spec:
+  workloadType: deployment
+  allowedWorkflows:
+  - kind: ClusterWorkflow
+    name: paketo-buildpacks-builder
+  - kind: ClusterWorkflow
+    name: gcp-buildpacks-builder
+  - kind: ClusterWorkflow
+    name: dockerfile-builder
+  allowedTraits:
+  - kind: ClusterTrait
+    name: health-probes
+  - kind: ClusterTrait
+    name: horizontal-pod-autoscaler
+  - kind: ClusterTrait
+    name: observability-alert-rule
+  - kind: ClusterTrait
+    name: persistent-volume-claim
+  - kind: ClusterTrait
+    name: vertical-pod-autoscaler
+  validations:
+  - rule: ${workload.endpoints.exists(name, endpoint, endpoint.type == 'HTTP')}
+    message: Web-application components must have at least one HTTP.
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      $defs:
+        ResourceQuantity:
+          type: object
+          default: {}
+          properties:
+            cpu:
+              type: string
+              default: 100m
+            memory:
+              type: string
+              default: 256Mi
+        ResourceRequirements:
+          type: object
+          properties:
+            requests:
+              $ref: '#/$defs/ResourceQuantity'
+            limits:
+              $ref: '#/$defs/ResourceQuantity'
+          default: {}
+      properties:
+        replicas:
+          type: integer
+          default: 1
+          minimum: 0
+        resources:
+          $ref: '#/$defs/ResourceRequirements'
+        imagePullPolicy:
+          type: string
+          default: IfNotPresent
+          enum:
+          - Always
+          - IfNotPresent
+          - Never
+  resources:
+  - id: deployment
+    template:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        replicas: ${environmentConfigs.replicas}
+        selector:
+          matchLabels: ${metadata.podSelectors}
+        template:
+          metadata:
+            labels: ${metadata.podSelectors}
+          spec:
+            containers:
+            - name: main
+              image: ${workload.container.image}
+              imagePullPolicy: ${environmentConfigs.imagePullPolicy}
+              command: '${has(workload.container.command) ? workload.container.command : oc_omit()}
+
+                '
+              args: '${has(workload.container.args) ? workload.container.args : oc_omit()}
+
+                '
+              resources:
+                requests:
+                  cpu: ${environmentConfigs.resources.requests.cpu}
+                  memory: ${environmentConfigs.resources.requests.memory}
+                limits:
+                  cpu: ${environmentConfigs.resources.limits.cpu}
+                  memory: ${environmentConfigs.resources.limits.memory}
+              env: ${dependencies.toContainerEnvs()}
+              envFrom: ${configurations.toContainerEnvFrom()}
+              volumeMounts: ${configurations.toContainerVolumeMounts() + dependencies.toContainerVolumeMounts()}
+            volumes: ${configurations.toVolumes() + dependencies.toVolumes()}
+  - id: service
+    includeWhen: ${size(workload.endpoints) > 0}
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ${metadata.componentName}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        type: ClusterIP
+        selector: ${metadata.podSelectors}
+        ports: ${workload.toServicePorts()}
+  - id: httproute-external
+    forEach: ${workload.endpoints.transformMap(name, ep, "external" in ep.visibility && ep.type in ["HTTP", "GraphQL", "Websocket"],
+      ep)}
+    var: endpoint
+    template:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+        namespace: ${metadata.namespace}
+        labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility":
+          "external"})}'
+      spec:
+        parentRefs:
+        - name: ${gateway.ingress.external.name}
+          namespace: ${gateway.ingress.external.namespace}
+        hostnames: "${[gateway.ingress.external.?http, gateway.ingress.external.?https]\n  .filter(g, g.hasValue()).map(g,\
+          \ g.value().host).distinct()\n  .map(h, oc_dns_label(endpoint.key, metadata.componentName, metadata.environmentName,\
+          \ metadata.componentNamespace) + \".\" + h)}\n"
+        rules:
+        - backendRefs:
+          - name: ${metadata.componentName}
+            port: ${endpoint.value.port}
+  - id: httproute-internal
+    forEach: ${workload.endpoints.transformMap(name, ep, "internal" in ep.visibility && ep.type in ["HTTP", "GraphQL", "Websocket"],
+      ep)}
+    var: endpoint
+    template:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: ${oc_generate_name(metadata.componentName, endpoint.key, "internal")}
+        namespace: ${metadata.namespace}
+        labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility":
+          "internal"})}'
+      spec:
+        parentRefs:
+        - name: ${gateway.ingress.internal.name}
+          namespace: ${gateway.ingress.internal.namespace}
+        hostnames: "${[gateway.ingress.internal.?http, gateway.ingress.internal.?https]\n  .filter(g, g.hasValue()).map(g,\
+          \ g.value().host).distinct()\n  .map(h, oc_dns_label(endpoint.key, metadata.componentName, metadata.environmentName,\
+          \ metadata.componentNamespace) + \".\" + h)}\n"
+        rules:
+        - backendRefs:
+          - name: ${metadata.componentName}
+            port: ${endpoint.value.port}
+  - id: env-config
+    forEach: ${configurations.toConfigEnvsByContainer()}
+    var: envConfig
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${envConfig.resourceName}
+        namespace: ${metadata.namespace}
+      data: '${envConfig.envs.transformMapEntry(index, env, {env.name: env.value})}
+
+        '
+  - id: file-config
+    forEach: ${configurations.toConfigFileList()}
+    var: config
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${config.resourceName}
+        namespace: ${metadata.namespace}
+      data:
+        ${config.name}: '${config.value}
+
+          '
+  - id: secret-env-external
+    forEach: ${configurations.toSecretEnvsByContainer()}
+    var: secretEnv
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${secretEnv.resourceName}
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${dataplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${secretEnv.resourceName}
+          creationPolicy: Owner
+        data: "${secretEnv.envs.map(secret, {\n  \"secretKey\": secret.name,\n  \"remoteRef\": {\n    \"key\": secret.remoteRef.key,\n\
+          \    ?\"property\": secret.remoteRef.?property\n  }\n})}\n"
+  - id: secret-file-external
+    forEach: ${configurations.toSecretFileList()}
+    var: file
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${file.resourceName}
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${dataplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${file.resourceName}
+          creationPolicy: Owner
+        data:
+        - secretKey: ${file.name}
+          remoteRef:
+            key: ${file.remoteRef.key}
+            property: '${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+
+              '
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  name: scheduled-task
+  annotations:
+    openchoreo.dev/description: A component that runs to completion on a schedule
+spec:
+  workloadType: cronjob
+  allowedWorkflows:
+  - kind: ClusterWorkflow
+    name: paketo-buildpacks-builder
+  - kind: ClusterWorkflow
+    name: gcp-buildpacks-builder
+  - kind: ClusterWorkflow
+    name: dockerfile-builder
+  - kind: ClusterWorkflow
+    name: ballerina-buildpack-builder
+  allowedTraits: []
+  parameters:
+    openAPIV3Schema:
+      type: object
+      properties:
+        successfulJobsHistoryLimit:
+          type: integer
+          default: 3
+        failedJobsHistoryLimit:
+          type: integer
+          default: 1
+        concurrencyPolicy:
+          type: string
+          default: Forbid
+        backoffLimit:
+          type: integer
+          default: 3
+        activeDeadlineSeconds:
+          type: integer
+          default: 300
+        restartPolicy:
+          type: string
+          default: OnFailure
+        timeZone:
+          type: string
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      $defs:
+        ResourceQuantity:
+          type: object
+          default: {}
+          properties:
+            cpu:
+              type: string
+              default: 100m
+            memory:
+              type: string
+              default: 128Mi
+        ResourceRequirements:
+          type: object
+          properties:
+            requests:
+              $ref: '#/$defs/ResourceQuantity'
+            limits:
+              $ref: '#/$defs/ResourceQuantity'
+          default: {}
+      properties:
+        schedule:
+          type: string
+          default: 1 * * * *
+        resources:
+          $ref: '#/$defs/ResourceRequirements'
+        imagePullPolicy:
+          type: string
+          default: IfNotPresent
+          enum:
+          - Always
+          - IfNotPresent
+          - Never
+  resources:
+  - id: cronjob
+    template:
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        schedule: ${environmentConfigs.schedule}
+        timeZone: '${has(parameters.timeZone) ? parameters.timeZone : oc_omit()}
+
+          '
+        successfulJobsHistoryLimit: ${parameters.successfulJobsHistoryLimit}
+        failedJobsHistoryLimit: ${parameters.failedJobsHistoryLimit}
+        concurrencyPolicy: ${parameters.concurrencyPolicy}
+        jobTemplate:
+          metadata:
+            labels: ${metadata.labels}
+          spec:
+            backoffLimit: ${parameters.backoffLimit}
+            activeDeadlineSeconds: ${parameters.activeDeadlineSeconds}
+            template:
+              metadata:
+                labels: ${metadata.podSelectors}
+              spec:
+                restartPolicy: ${parameters.restartPolicy}
+                containers:
+                - name: main
+                  image: ${workload.container.image}
+                  imagePullPolicy: ${environmentConfigs.imagePullPolicy}
+                  command: '${has(workload.container.command) ? workload.container.command : oc_omit()}
+
+                    '
+                  args: '${has(workload.container.args) ? workload.container.args : oc_omit()}
+
+                    '
+                  resources:
+                    requests:
+                      cpu: ${environmentConfigs.resources.requests.cpu}
+                      memory: ${environmentConfigs.resources.requests.memory}
+                    limits:
+                      cpu: ${environmentConfigs.resources.limits.cpu}
+                      memory: ${environmentConfigs.resources.limits.memory}
+                  env: ${dependencies.toContainerEnvs()}
+                  envFrom: ${configurations.toContainerEnvFrom()}
+                  volumeMounts: ${configurations.toContainerVolumeMounts() + dependencies.toContainerVolumeMounts()}
+                volumes: ${configurations.toVolumes() + dependencies.toVolumes()}
+  - id: env-config
+    forEach: ${configurations.toConfigEnvsByContainer()}
+    var: envConfig
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${envConfig.resourceName}
+        namespace: ${metadata.namespace}
+      data: '${envConfig.envs.transformMapEntry(index, env, {env.name: env.value})}
+
+        '
+  - id: file-config
+    forEach: ${configurations.toConfigFileList()}
+    var: config
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${config.resourceName}
+        namespace: ${metadata.namespace}
+      data:
+        ${config.name}: '${config.value}
+
+          '
+  - id: secret-env-external
+    forEach: ${configurations.toSecretEnvsByContainer()}
+    var: secretEnv
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${secretEnv.resourceName}
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${dataplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${secretEnv.resourceName}
+          creationPolicy: Owner
+        data: "${secretEnv.envs.map(secret, {\n  \"secretKey\": secret.name,\n  \"remoteRef\": {\n    \"key\": secret.remoteRef.key,\n\
+          \    ?\"property\": secret.remoteRef.?property\n  }\n})}\n"
+  - id: secret-file-external
+    forEach: ${configurations.toSecretFileList()}
+    var: file
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${file.resourceName}
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${dataplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${file.resourceName}
+          creationPolicy: Owner
+        data:
+        - secretKey: ${file.name}
+          remoteRef:
+            key: ${file.remoteRef.key}
+            property: '${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+
+              '
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterResourceType
+metadata:
+  name: postgres
+  annotations:
+    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openchoreo.dev/description: In-cluster PostgreSQL database backed by a single-replica StatefulSet. Storage defaults to
+      ephemeral (emptyDir), for demonstration purposes only; set environmentConfigs.persistenceEnabled to back it with a PVC
+      instead.
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      properties:
+        database:
+          type: string
+          default: appdb
+        initSQL:
+          type: string
+          default: ''
+          description: SQL run once at initdb, on first boot when the data directory is empty. Changing this after the database
+            has already initialized has no effect.
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        memory:
+          type: string
+          default: 256Mi
+        adminEnabled:
+          type: boolean
+          default: false
+        persistenceEnabled:
+          type: boolean
+          default: false
+          description: Back the data volume with a PVC (via volumeClaimTemplates) instead of emptyDir. The PVC survives pod
+            recreation (e.g. a StatefulSet rolling update triggered by changing `memory`), so data is not lost when the pod
+            restarts or is rescheduled.
+        storageSize:
+          type: string
+          default: 1Gi
+          description: Only used when persistenceEnabled is true.
+        storageClassName:
+          type: string
+          default: ''
+          description: Only used when persistenceEnabled is true. Empty string uses the cluster's default StorageClass.
+  retainPolicy: Delete
+  outputs:
+  - name: host
+    value: ${metadata.name}.${metadata.namespace}.svc.cluster.local
+  - name: port
+    value: '5432'
+  - name: database
+    configMapKeyRef:
+      name: ${metadata.name}-config
+      key: database
+  - name: username
+    configMapKeyRef:
+      name: ${metadata.name}-config
+      key: username
+  - name: password
+    secretKeyRef:
+      name: ${metadata.name}-creds
+      key: password
+  - name: url
+    secretKeyRef:
+      name: ${metadata.name}-creds
+      key: url
+  - name: adminURL
+    value: "${environmentConfigs.adminEnabled\n  ? (has(gateway.ingress.external.https)\n      ? \"https://\" + metadata.resourceName\
+      \ + \"-admin-\" + metadata.environmentName + \"-\" + metadata.resourceNamespace + \".\" + gateway.ingress.external.https.host\
+      \ + \":\" + string(gateway.ingress.external.https.port) + \"/?pgsql=\" + metadata.name + \"&username=demo&db=\" + parameters.database\n\
+      \      : has(gateway.ingress.external.http)\n          ? \"http://\" + metadata.resourceName + \"-admin-\" + metadata.environmentName\
+      \ + \"-\" + metadata.resourceNamespace + \".\" + gateway.ingress.external.http.host + \":\" + string(gateway.ingress.external.http.port)\
+      \ + \"/?pgsql=\" + metadata.name + \"&username=demo&db=\" + parameters.database\n          : \"no-gateway-configured\"\
+      )\n  : \"disabled\"}"
+  - name: adminPassword
+    value: '${environmentConfigs.adminEnabled ? "demo" : "disabled"}'
+  resources:
+  - id: config
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${metadata.name}-config
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      data:
+        database: ${parameters.database}
+        username: ${metadata.resourceName}-user
+  - id: init-scripts
+    template:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: ${metadata.name}-init
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      data:
+        01-create-app-user.sh: "#!/bin/bash\nset -e\npsql -v ON_ERROR_STOP=1 --username \"$POSTGRES_USER\" --dbname \"$POSTGRES_DB\"\
+          \ <<EOSQL\n  CREATE USER \"$APPUSER\" WITH PASSWORD '$APPUSER_PASSWORD';\n  GRANT ALL ON DATABASE \"$POSTGRES_DB\"\
+          \ TO \"$APPUSER\";\n  GRANT ALL ON SCHEMA public TO \"$APPUSER\";\n  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT\
+          \ ALL ON TABLES TO \"$APPUSER\";\n  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO \"$APPUSER\"\
+          ;\nEOSQL\n"
+        02-create-demo-user.sh: "#!/bin/bash\nset -e\npsql -v ON_ERROR_STOP=1 --username \"$POSTGRES_USER\" --dbname \"$POSTGRES_DB\"\
+          \ <<EOSQL\n  CREATE USER demo WITH SUPERUSER PASSWORD 'demo';\nEOSQL\n"
+        03-app-schema.sql: '${parameters.initSQL}
+
+          '
+  - id: password-gen-postgres
+    template:
+      apiVersion: generators.external-secrets.io/v1alpha1
+      kind: Password
+      metadata:
+        name: ${metadata.name}-creds-postgres
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        length: 32
+        digits: 8
+        symbols: 0
+        noUpper: false
+        allowRepeat: true
+  - id: creds-postgres
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.name}-creds-postgres
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        refreshInterval: '0'
+        target:
+          name: ${metadata.name}-creds-postgres
+          creationPolicy: Owner
+        dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: ${metadata.name}-creds-postgres
+  - id: password-gen-app
+    template:
+      apiVersion: generators.external-secrets.io/v1alpha1
+      kind: Password
+      metadata:
+        name: ${metadata.name}-creds
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        length: 32
+        digits: 8
+        symbols: 0
+        noUpper: false
+        allowRepeat: true
+  - id: creds
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.name}-creds
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        refreshInterval: '0'
+        target:
+          name: ${metadata.name}-creds
+          creationPolicy: Owner
+          template:
+            type: Opaque
+            data:
+              password: '{{ .password }}'
+              url: postgres://${metadata.resourceName}-user:{{ .password }}@${metadata.name}.${metadata.namespace}.svc.cluster.local:5432/${parameters.database}?sslmode=disable
+        dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: ${metadata.name}-creds
+  - id: service
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        selector:
+          app: ${metadata.name}
+        ports:
+        - name: postgres
+          port: 5432
+          targetPort: 5432
+  - id: statefulset
+    readyWhen: ${has(applied.statefulset.status.readyReplicas) && has(applied.statefulset.status.replicas) && applied.statefulset.status.readyReplicas
+      == applied.statefulset.status.replicas && applied.statefulset.status.replicas > 0}
+    template:
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        serviceName: ${metadata.name}
+        replicas: 1
+        selector:
+          matchLabels:
+            app: ${metadata.name}
+        volumeClaimTemplates: "${environmentConfigs.persistenceEnabled\n  ? [{\"metadata\": {\"name\": \"data\"},\n      \"\
+          spec\": {\"accessModes\": [\"ReadWriteOnce\"],\n               \"resources\": {\"requests\": {\"storage\": environmentConfigs.storageSize}},\n\
+          \               \"storageClassName\": environmentConfigs.storageClassName != \"\"\n                 ? environmentConfigs.storageClassName\n\
+          \                 : oc_omit()}}]\n  : oc_omit()}\n"
+        persistentVolumeClaimRetentionPolicy: "${environmentConfigs.persistenceEnabled\n  ? {\"whenDeleted\": \"Delete\",\
+          \ \"whenScaled\": \"Retain\"}\n  : oc_omit()}\n"
+        template:
+          metadata:
+            labels:
+              app: ${metadata.name}
+          spec:
+            containers:
+            - name: postgres
+              image: postgres:16-alpine
+              resources:
+                limits:
+                  memory: ${environmentConfigs.memory}
+              env:
+              - name: POSTGRES_USER
+                value: postgres
+              - name: POSTGRES_DB
+                valueFrom:
+                  configMapKeyRef:
+                    name: ${metadata.name}-config
+                    key: database
+              - name: POSTGRES_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: ${metadata.name}-creds-postgres
+                    key: password
+              - name: APPUSER
+                valueFrom:
+                  configMapKeyRef:
+                    name: ${metadata.name}-config
+                    key: username
+              - name: APPUSER_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: ${metadata.name}-creds
+                    key: password
+              - name: PGDATA
+                value: /var/lib/postgresql/data/pgdata
+              ports:
+              - containerPort: 5432
+                name: postgres
+              volumeMounts:
+              - name: data
+                mountPath: /var/lib/postgresql/data
+              - name: init-scripts
+                mountPath: /docker-entrypoint-initdb.d
+            volumes:
+            - "${environmentConfigs.persistenceEnabled\n  ? oc_omit()\n  : {\"name\": \"data\", \"emptyDir\": {}}}\n"
+            - name: init-scripts
+              configMap:
+                name: ${metadata.name}-init
+                defaultMode: 493
+  - id: admin-deployment
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: ${metadata.name}-admin
+        template:
+          metadata:
+            labels:
+              app: ${metadata.name}-admin
+          spec:
+            containers:
+            - name: adminer
+              image: adminer:4.8.1-standalone
+              env:
+              - name: ADMINER_DEFAULT_SERVER
+                value: ${metadata.name}
+              ports:
+              - containerPort: 8080
+                name: http
+  - id: admin-service
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        selector:
+          app: ${metadata.name}-admin
+        ports:
+        - name: http
+          port: 8080
+          targetPort: 8080
+  - id: admin-route
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        parentRefs:
+        - name: ${gateway.ingress.external.name}
+          namespace: ${gateway.ingress.external.namespace}
+        hostnames: "${[gateway.ingress.external.?http, gateway.ingress.external.?https]\n  .filter(g, g.hasValue()).map(g,\
+          \ g.value().host).distinct()\n  .map(h, metadata.resourceName + \"-admin-\" + metadata.environmentName + \"-\" +\
+          \ metadata.resourceNamespace + \".\" + h)}\n"
+        rules:
+        - backendRefs:
+          - name: ${metadata.name}-admin
+            port: 8080
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterResourceType
+metadata:
+  name: valkey
+  annotations:
+    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openchoreo.dev/description: In-cluster Valkey cache (Redis-protocol-compatible) backed by a single-replica StatefulSet.
+      In-memory only; data is lost on pod restart. For demonstration purposes only.
+spec:
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        memory:
+          type: string
+          default: 128Mi
+        adminEnabled:
+          type: boolean
+          default: false
+  retainPolicy: Delete
+  outputs:
+  - name: host
+    value: ${metadata.name}.${metadata.namespace}.svc.cluster.local
+  - name: port
+    value: '6379'
+  - name: password
+    secretKeyRef:
+      name: ${metadata.name}-creds
+      key: password
+  - name: url
+    secretKeyRef:
+      name: ${metadata.name}-creds
+      key: url
+  - name: connectionString
+    secretKeyRef:
+      name: ${metadata.name}-creds
+      key: connectionString
+  - name: adminURL
+    value: "${environmentConfigs.adminEnabled\n  ? (has(gateway.ingress.external.https)\n      ? \"https://\" + metadata.resourceName\
+      \ + \"-admin-\" + metadata.environmentName + \"-\" + metadata.resourceNamespace + \".\" + gateway.ingress.external.https.host\
+      \ + \":\" + string(gateway.ingress.external.https.port) + \"/\"\n      : has(gateway.ingress.external.http)\n      \
+      \    ? \"http://\" + metadata.resourceName + \"-admin-\" + metadata.environmentName + \"-\" + metadata.resourceNamespace\
+      \ + \".\" + gateway.ingress.external.http.host + \":\" + string(gateway.ingress.external.http.port) + \"/\"\n      \
+      \    : \"no-gateway-configured\")\n  : \"disabled\"}"
+  resources:
+  - id: password-generator
+    template:
+      apiVersion: generators.external-secrets.io/v1alpha1
+      kind: Password
+      metadata:
+        name: ${metadata.name}-creds
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        length: 32
+        digits: 8
+        symbols: 0
+        noUpper: false
+        allowRepeat: true
+  - id: creds
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.name}-creds
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        refreshInterval: '0'
+        target:
+          name: ${metadata.name}-creds
+          creationPolicy: Owner
+          template:
+            type: Opaque
+            data:
+              password: '{{ .password }}'
+              url: redis://:{{ .password }}@${metadata.name}.${metadata.namespace}.svc.cluster.local:6379
+              connectionString: ${metadata.name}.${metadata.namespace}.svc.cluster.local:6379,password={{ .password }}
+        dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: ${metadata.name}-creds
+  - id: service
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        selector:
+          app: ${metadata.name}
+        ports:
+        - name: valkey
+          port: 6379
+          targetPort: 6379
+  - id: statefulset
+    readyWhen: ${has(applied.statefulset.status.readyReplicas) && has(applied.statefulset.status.replicas) && applied.statefulset.status.readyReplicas
+      == applied.statefulset.status.replicas && applied.statefulset.status.replicas > 0}
+    template:
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        serviceName: ${metadata.name}
+        replicas: 1
+        selector:
+          matchLabels:
+            app: ${metadata.name}
+        template:
+          metadata:
+            labels:
+              app: ${metadata.name}
+          spec:
+            containers:
+            - name: valkey
+              image: valkey/valkey:8-alpine
+              resources:
+                limits:
+                  memory: ${environmentConfigs.memory}
+              env:
+              - name: VALKEY_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: ${metadata.name}-creds
+                    key: password
+              args:
+              - --requirepass
+              - $(VALKEY_PASSWORD)
+              ports:
+              - containerPort: 6379
+                name: valkey
+  - id: admin-deployment
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: ${metadata.name}-admin
+        template:
+          metadata:
+            labels:
+              app: ${metadata.name}-admin
+          spec:
+            containers:
+            - name: redis-commander
+              image: rediscommander/redis-commander:latest
+              env:
+              - name: REDIS_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: ${metadata.name}-creds
+                    key: password
+              - name: REDIS_HOSTS
+                value: ${metadata.resourceName}:${metadata.name}:6379:0:$(REDIS_PASSWORD)
+              ports:
+              - containerPort: 8081
+                name: http
+  - id: admin-service
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        selector:
+          app: ${metadata.name}-admin
+        ports:
+        - name: http
+          port: 8081
+          targetPort: 8081
+  - id: admin-route
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        parentRefs:
+        - name: ${gateway.ingress.external.name}
+          namespace: ${gateway.ingress.external.namespace}
+        hostnames: "${[gateway.ingress.external.?http, gateway.ingress.external.?https]\n  .filter(g, g.hasValue()).map(g,\
+          \ g.value().host).distinct()\n  .map(h, metadata.resourceName + \"-admin-\" + metadata.environmentName + \"-\" +\
+          \ metadata.resourceNamespace + \".\" + h)}\n"
+        rules:
+        - backendRefs:
+          - name: ${metadata.name}-admin
+            port: 8081
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterResourceType
+metadata:
+  name: nats
+  annotations:
+    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openchoreo.dev/description: In-cluster NATS Core pub/sub server (no JetStream) backed by a single-replica Deployment.
+      Stateless and in-memory; for demonstration purposes only. Token-based auth on the client port; the monitoring port serves
+      read-only diagnostics.
+spec:
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        memory:
+          type: string
+          default: 64Mi
+        adminEnabled:
+          type: boolean
+          default: false
+  retainPolicy: Delete
+  outputs:
+  - name: host
+    value: ${metadata.name}.${metadata.namespace}.svc.cluster.local
+  - name: port
+    value: '4222'
+  - name: token
+    secretKeyRef:
+      name: ${metadata.name}-creds
+      key: password
+  - name: url
+    secretKeyRef:
+      name: ${metadata.name}-creds
+      key: url
+  - name: adminURL
+    value: "${environmentConfigs.adminEnabled\n  ? (has(gateway.ingress.external.https)\n      ? \"https://\" + metadata.resourceName\
+      \ + \"-admin-\" + metadata.environmentName + \"-\" + metadata.resourceNamespace + \".\" + gateway.ingress.external.https.host\
+      \ + \":\" + string(gateway.ingress.external.https.port) + \"/\"\n      : has(gateway.ingress.external.http)\n      \
+      \    ? \"http://\" + metadata.resourceName + \"-admin-\" + metadata.environmentName + \"-\" + metadata.resourceNamespace\
+      \ + \".\" + gateway.ingress.external.http.host + \":\" + string(gateway.ingress.external.http.port) + \"/\"\n      \
+      \    : \"no-gateway-configured\")\n  : \"disabled\"}"
+  resources:
+  - id: password-generator
+    template:
+      apiVersion: generators.external-secrets.io/v1alpha1
+      kind: Password
+      metadata:
+        name: ${metadata.name}-creds
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        length: 32
+        digits: 8
+        symbols: 0
+        noUpper: false
+        allowRepeat: true
+  - id: creds
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.name}-creds
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        refreshInterval: '0'
+        target:
+          name: ${metadata.name}-creds
+          creationPolicy: Owner
+          template:
+            type: Opaque
+            data:
+              password: '{{ .password }}'
+              url: nats://{{ .password }}@${metadata.name}.${metadata.namespace}.svc.cluster.local:4222
+        dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: ${metadata.name}-creds
+  - id: service
+    template:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        selector:
+          app: ${metadata.name}
+        ports:
+        - name: client
+          port: 4222
+          targetPort: 4222
+        - name: monitor
+          port: 8222
+          targetPort: 8222
+  - id: deployment
+    readyWhen: ${has(applied.deployment.status.readyReplicas) && has(applied.deployment.status.replicas) && applied.deployment.status.readyReplicas
+      == applied.deployment.status.replicas && applied.deployment.status.replicas > 0}
+    template:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ${metadata.name}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: ${metadata.name}
+        template:
+          metadata:
+            labels:
+              app: ${metadata.name}
+          spec:
+            containers:
+            - name: nats
+              image: nats:2.10-alpine
+              resources:
+                limits:
+                  memory: ${environmentConfigs.memory}
+              args:
+              - --http_port
+              - '8222'
+              - --auth
+              - $(NATS_TOKEN)
+              env:
+              - name: NATS_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: ${metadata.name}-creds
+                    key: password
+              ports:
+              - containerPort: 4222
+                name: client
+              - containerPort: 8222
+                name: monitor
+  - id: admin-route
+    includeWhen: ${environmentConfigs.adminEnabled && has(gateway.ingress.external)}
+    template:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: ${metadata.name}-admin
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        parentRefs:
+        - name: ${gateway.ingress.external.name}
+          namespace: ${gateway.ingress.external.namespace}
+        hostnames: "${[gateway.ingress.external.?http, gateway.ingress.external.?https]\n  .filter(g, g.hasValue()).map(g,\
+          \ g.value().host).distinct()\n  .map(h, metadata.resourceName + \"-admin-\" + metadata.environmentName + \"-\" +\
+          \ metadata.resourceNamespace + \".\" + h)}\n"
+        rules:
+        - backendRefs:
+          - name: ${metadata.name}
+            port: 8222
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterWorkflow
+metadata:
+  name: paketo-buildpacks-builder
+  labels:
+    openchoreo.dev/workflow-type: component
+  annotations:
+    openchoreo.dev/description: Supports building Java, Node.js, Python, Go, .NET, Ruby, PHP, and more. See https://paketo.io/docs/
+spec:
+  workflowPlaneRef:
+    kind: ClusterWorkflowPlane
+    name: default
+  ttlAfterCompletion: 1d
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required:
+      - repository
+      properties:
+        repository:
+          type: object
+          description: Git repository configuration
+          required:
+          - url
+          properties:
+            url:
+              type: string
+              description: Git repository URL
+              x-openchoreo-component-parameter-repository-url: true
+            secretRef:
+              type: string
+              default: ''
+              description: Secret reference name for private repository Git credentials (optional for public repos)
+              x-openchoreo-component-parameter-repository-secret-ref: true
+            revision:
+              type: object
+              default: {}
+              properties:
+                branch:
+                  type: string
+                  default: main
+                  description: Git branch to checkout
+                  x-openchoreo-component-parameter-repository-branch: true
+                commit:
+                  type: string
+                  default: ''
+                  description: Git commit SHA or reference (optional, defaults to latest commit on branch)
+                  x-openchoreo-component-parameter-repository-commit: true
+            appPath:
+              type: string
+              default: .
+              description: Path to the application directory within the repository
+              x-openchoreo-component-parameter-repository-app-path: true
+        buildEnv:
+          type: array
+          default: []
+          description: 'Build-time environment variables passed to the buildpack (e.g. BP_JVM_VERSION=21, BP_NODE_RUN_SCRIPTS=build,
+            BP_WEB_SERVER=nginx). Reference: https://paketo.io/docs/howto/configuration/#environment-variables'
+          items:
+            type: object
+            required:
+            - name
+            - value
+            properties:
+              name:
+                type: string
+                description: Environment variable name
+              value:
+                type: string
+                description: Environment variable value
+  runTemplate:
+    apiVersion: argoproj.io/v1alpha1
+    kind: Workflow
+    metadata:
+      name: ${metadata.workflowRunName}
+      namespace: ${metadata.namespace}
+    spec:
+      arguments:
+        parameters:
+        - name: component-name
+          value: ${metadata.labels['openchoreo.dev/component']}
+        - name: project-name
+          value: ${metadata.labels['openchoreo.dev/project']}
+        - name: workflowrun-name
+          value: ${metadata.workflowRunName}
+        - name: namespace-name
+          value: ${metadata.namespaceName}
+        - name: git-repo
+          value: ${parameters.repository.url}
+        - name: branch
+          value: ${parameters.repository.revision.branch}
+        - name: commit
+          value: ${parameters.repository.revision.commit}
+        - name: app-path
+          value: ${parameters.repository.appPath}
+        - name: build-env
+          value: ${parameters.buildEnv}
+        - name: image-name
+          value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
+        - name: image-tag
+          value: v1
+        - name: git-secret
+          value: ${metadata.workflowRunName}-git-secret
+        - name: registry-push-secret
+          value: ${metadata.workflowRunName}-registry-push-secret
+      serviceAccountName: workflow-sa
+      entrypoint: build-workflow
+      templates:
+      - name: build-workflow
+        steps:
+        - - name: checkout-source
+            templateRef:
+              name: checkout-source
+              clusterScope: true
+              template: checkout
+        - - name: build-image
+            templateRef:
+              name: paketo-buildpacks-build
+              clusterScope: true
+              template: build-image
+            arguments:
+              parameters:
+              - name: git-revision
+                value: '{{steps.checkout-source.outputs.parameters.git-revision}}'
+        - - name: publish-image
+            templateRef:
+              name: publish-image
+              clusterScope: true
+              template: publish-image
+            arguments:
+              parameters:
+              - name: git-revision
+                value: '{{steps.checkout-source.outputs.parameters.git-revision}}'
+        - - name: generate-workload-cr
+            templateRef:
+              name: generate-workload
+              clusterScope: true
+              template: generate-workload-cr
+            arguments:
+              parameters:
+              - name: image
+                value: '{{steps.publish-image.outputs.parameters.image}}'
+              - name: run-name
+                value: '{{workflow.parameters.workflowrun-name}}'
+              - name: source-commit
+                value: '{{steps.checkout-source.outputs.parameters.commit-sha}}'
+              - name: source-branch
+                value: '{{steps.checkout-source.outputs.parameters.source-branch}}'
+              - name: source-repository
+                value: '{{workflow.parameters.git-repo}}'
+              - name: source-authored-at
+                value: '{{steps.checkout-source.outputs.parameters.commit-authored-at}}'
+      volumeClaimTemplates:
+      - metadata:
+          name: workspace
+        spec:
+          accessModes:
+          - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+  externalRefs:
+  - id: git-secret-reference
+    apiVersion: openchoreo.dev/v1alpha1
+    kind: SecretReference
+    name: ${parameters.repository.secretRef}
+  resources:
+  - id: git-secret
+    includeWhen: ${has(parameters.repository.secretRef) && parameters.repository.secretRef != ""}
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-git-secret
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: ${workflowplane.secretStore}
+        target:
+          name: ${metadata.workflowRunName}-git-secret
+          creationPolicy: Owner
+          template:
+            type: ${externalRefs['git-secret-reference'].spec.template.type}
+        data: "${externalRefs['git-secret-reference'].spec.data.map(secret, {\n  \"secretKey\": secret.secretKey,\n  \"remoteRef\"\
+          : {\n    \"key\": secret.remoteRef.key,\n    \"property\": has(secret.remoteRef.property) && secret.remoteRef.property\
+          \ != \"\" ? secret.remoteRef.property : oc_omit()\n  }\n})}\n"
+  - id: registry-push-secret
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-registry-push-secret
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${workflowplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${metadata.workflowRunName}-registry-push-secret
+          creationPolicy: Owner
+          template:
+            type: kubernetes.io/dockerconfigjson
+            data:
+              .dockerconfigjson: '{{ .registrysecret | toString }}'
+        data:
+        - secretKey: registrysecret
+          remoteRef:
+            key: registry-push-secret
+            property: value
+  - id: publisher-oauth
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-publisher-oauth
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 1h
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: ${workflowplane.secretStore}
+        target:
+          name: ${metadata.workflowRunName}-publisher-oauth
+          creationPolicy: Owner
+        data:
+        - secretKey: client-secret
+          remoteRef:
+            key: workload-publisher-oauth
+            property: value
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterWorkflow
+metadata:
+  name: gcp-buildpacks-builder
+  labels:
+    openchoreo.dev/workflow-type: component
+  annotations:
+    openchoreo.dev/description: Supports building Go, Java, Node.js, Python, and .NET applications. See https://cloud.google.com/docs/buildpacks/overview
+spec:
+  workflowPlaneRef:
+    kind: ClusterWorkflowPlane
+    name: default
+  ttlAfterCompletion: 1d
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required:
+      - repository
+      properties:
+        repository:
+          type: object
+          description: Git repository configuration
+          required:
+          - url
+          properties:
+            url:
+              type: string
+              description: Git repository URL
+              x-openchoreo-component-parameter-repository-url: true
+            secretRef:
+              type: string
+              default: ''
+              description: Secret reference name for Git credentials
+              x-openchoreo-component-parameter-repository-secret-ref: true
+            revision:
+              type: object
+              default: {}
+              properties:
+                branch:
+                  type: string
+                  default: main
+                  description: Git branch to checkout
+                  x-openchoreo-component-parameter-repository-branch: true
+                commit:
+                  type: string
+                  default: ''
+                  description: Git commit SHA or reference (optional, defaults to latest)
+                  x-openchoreo-component-parameter-repository-commit: true
+            appPath:
+              type: string
+              default: .
+              description: Path to the application directory within the repository
+              x-openchoreo-component-parameter-repository-app-path: true
+        buildEnv:
+          type: array
+          default: []
+          description: 'Build-time environment variables passed to the buildpack (e.g. GOOGLE_RUNTIME_VERSION=21). Reference:
+            https://docs.cloud.google.com/docs/buildpacks/set-environment-variables'
+          items:
+            type: object
+            required:
+            - name
+            - value
+            properties:
+              name:
+                type: string
+                description: Environment variable name
+              value:
+                type: string
+                description: Environment variable value
+  runTemplate:
+    apiVersion: argoproj.io/v1alpha1
+    kind: Workflow
+    metadata:
+      name: ${metadata.workflowRunName}
+      namespace: ${metadata.namespace}
+    spec:
+      arguments:
+        parameters:
+        - name: component-name
+          value: ${metadata.labels['openchoreo.dev/component']}
+        - name: project-name
+          value: ${metadata.labels['openchoreo.dev/project']}
+        - name: workflowrun-name
+          value: ${metadata.workflowRunName}
+        - name: namespace-name
+          value: ${metadata.namespaceName}
+        - name: git-repo
+          value: ${parameters.repository.url}
+        - name: branch
+          value: ${parameters.repository.revision.branch}
+        - name: commit
+          value: ${parameters.repository.revision.commit}
+        - name: app-path
+          value: ${parameters.repository.appPath}
+        - name: build-env
+          value: ${parameters.buildEnv}
+        - name: image-name
+          value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
+        - name: image-tag
+          value: v1
+        - name: git-secret
+          value: ${metadata.workflowRunName}-git-secret
+        - name: registry-push-secret
+          value: ${metadata.workflowRunName}-registry-push-secret
+      serviceAccountName: workflow-sa
+      entrypoint: build-workflow
+      templates:
+      - name: build-workflow
+        steps:
+        - - name: checkout-source
+            templateRef:
+              name: checkout-source
+              clusterScope: true
+              template: checkout
+        - - name: build-image
+            templateRef:
+              name: gcp-buildpacks-build
+              clusterScope: true
+              template: build-image
+            arguments:
+              parameters:
+              - name: git-revision
+                value: '{{steps.checkout-source.outputs.parameters.git-revision}}'
+        - - name: publish-image
+            templateRef:
+              name: publish-image
+              clusterScope: true
+              template: publish-image
+            arguments:
+              parameters:
+              - name: git-revision
+                value: '{{steps.checkout-source.outputs.parameters.git-revision}}'
+        - - name: generate-workload-cr
+            templateRef:
+              name: generate-workload
+              clusterScope: true
+              template: generate-workload-cr
+            arguments:
+              parameters:
+              - name: image
+                value: '{{steps.publish-image.outputs.parameters.image}}'
+              - name: run-name
+                value: '{{workflow.parameters.workflowrun-name}}'
+              - name: source-commit
+                value: '{{steps.checkout-source.outputs.parameters.commit-sha}}'
+              - name: source-branch
+                value: '{{steps.checkout-source.outputs.parameters.source-branch}}'
+              - name: source-repository
+                value: '{{workflow.parameters.git-repo}}'
+              - name: source-authored-at
+                value: '{{steps.checkout-source.outputs.parameters.commit-authored-at}}'
+      volumeClaimTemplates:
+      - metadata:
+          name: workspace
+        spec:
+          accessModes:
+          - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+  externalRefs:
+  - id: git-secret-reference
+    apiVersion: openchoreo.dev/v1alpha1
+    kind: SecretReference
+    name: ${parameters.repository.secretRef}
+  resources:
+  - id: git-secret
+    includeWhen: ${has(parameters.repository.secretRef) && parameters.repository.secretRef != ""}
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-git-secret
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: ${workflowplane.secretStore}
+        target:
+          name: ${metadata.workflowRunName}-git-secret
+          creationPolicy: Owner
+          template:
+            type: ${externalRefs['git-secret-reference'].spec.template.type}
+        data: "${externalRefs['git-secret-reference'].spec.data.map(secret, {\n  \"secretKey\": secret.secretKey,\n  \"remoteRef\"\
+          : {\n    \"key\": secret.remoteRef.key,\n    \"property\": has(secret.remoteRef.property) && secret.remoteRef.property\
+          \ != \"\" ? secret.remoteRef.property : oc_omit()\n  }\n})}\n"
+  - id: registry-push-secret
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-registry-push-secret
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${workflowplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${metadata.workflowRunName}-registry-push-secret
+          creationPolicy: Owner
+          template:
+            type: kubernetes.io/dockerconfigjson
+            data:
+              .dockerconfigjson: '{{ .registrysecret | toString }}'
+        data:
+        - secretKey: registrysecret
+          remoteRef:
+            key: registry-push-secret
+            property: value
+  - id: publisher-oauth
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-publisher-oauth
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 1h
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: ${workflowplane.secretStore}
+        target:
+          name: ${metadata.workflowRunName}-publisher-oauth
+          creationPolicy: Owner
+        data:
+        - secretKey: client-secret
+          remoteRef:
+            key: workload-publisher-oauth
+            property: value
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterWorkflow
+metadata:
+  name: ballerina-buildpack-builder
+  labels:
+    openchoreo.dev/workflow-type: component
+  annotations:
+    openchoreo.dev/description: Workflow for building applications written in Ballerina
+spec:
+  workflowPlaneRef:
+    kind: ClusterWorkflowPlane
+    name: default
+  ttlAfterCompletion: 1d
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required:
+      - repository
+      properties:
+        repository:
+          type: object
+          description: Git repository configuration
+          required:
+          - url
+          properties:
+            url:
+              type: string
+              description: Git repository URL
+              x-openchoreo-component-parameter-repository-url: true
+            secretRef:
+              type: string
+              default: ''
+              description: Secret reference name for Git credentials
+              x-openchoreo-component-parameter-repository-secret-ref: true
+            revision:
+              type: object
+              default: {}
+              properties:
+                branch:
+                  type: string
+                  default: main
+                  description: Git branch to checkout
+                  x-openchoreo-component-parameter-repository-branch: true
+                commit:
+                  type: string
+                  default: ''
+                  description: Git commit SHA or reference (optional, defaults to latest)
+                  x-openchoreo-component-parameter-repository-commit: true
+            appPath:
+              type: string
+              default: .
+              description: Path to the Ballerina application directory within the repository
+              x-openchoreo-component-parameter-repository-app-path: true
+        buildEnv:
+          type: array
+          default: []
+          description: Environment variables to be passed into the buildpack
+          items:
+            type: object
+            required:
+            - name
+            - value
+            properties:
+              name:
+                type: string
+                description: Environment variable name
+              value:
+                type: string
+                description: Environment variable value
+  runTemplate:
+    apiVersion: argoproj.io/v1alpha1
+    kind: Workflow
+    metadata:
+      name: ${metadata.workflowRunName}
+      namespace: ${metadata.namespace}
+    spec:
+      arguments:
+        parameters:
+        - name: component-name
+          value: ${metadata.labels['openchoreo.dev/component']}
+        - name: project-name
+          value: ${metadata.labels['openchoreo.dev/project']}
+        - name: workflowrun-name
+          value: ${metadata.workflowRunName}
+        - name: namespace-name
+          value: ${metadata.namespaceName}
+        - name: git-repo
+          value: ${parameters.repository.url}
+        - name: branch
+          value: ${parameters.repository.revision.branch}
+        - name: commit
+          value: ${parameters.repository.revision.commit}
+        - name: app-path
+          value: ${parameters.repository.appPath}
+        - name: build-env
+          value: ${parameters.buildEnv}
+        - name: image-name
+          value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
+        - name: image-tag
+          value: v1
+        - name: git-secret
+          value: ${metadata.workflowRunName}-git-secret
+        - name: registry-push-secret
+          value: ${metadata.workflowRunName}-registry-push-secret
+      serviceAccountName: workflow-sa
+      entrypoint: build-workflow
+      templates:
+      - name: build-workflow
+        steps:
+        - - name: checkout-source
+            templateRef:
+              name: checkout-source
+              clusterScope: true
+              template: checkout
+        - - name: build-image
+            templateRef:
+              name: ballerina-buildpack-build
+              clusterScope: true
+              template: build-image
+            arguments:
+              parameters:
+              - name: git-revision
+                value: '{{steps.checkout-source.outputs.parameters.git-revision}}'
+              - name: build-env
+                value: '{{workflow.parameters.build-env}}'
+        - - name: publish-image
+            templateRef:
+              name: publish-image
+              clusterScope: true
+              template: publish-image
+            arguments:
+              parameters:
+              - name: git-revision
+                value: '{{steps.checkout-source.outputs.parameters.git-revision}}'
+        - - name: generate-workload-cr
+            templateRef:
+              name: generate-workload
+              clusterScope: true
+              template: generate-workload-cr
+            arguments:
+              parameters:
+              - name: image
+                value: '{{steps.publish-image.outputs.parameters.image}}'
+              - name: run-name
+                value: '{{workflow.parameters.workflowrun-name}}'
+              - name: source-commit
+                value: '{{steps.checkout-source.outputs.parameters.commit-sha}}'
+              - name: source-branch
+                value: '{{steps.checkout-source.outputs.parameters.source-branch}}'
+              - name: source-repository
+                value: '{{workflow.parameters.git-repo}}'
+              - name: source-authored-at
+                value: '{{steps.checkout-source.outputs.parameters.commit-authored-at}}'
+      volumeClaimTemplates:
+      - metadata:
+          name: workspace
+        spec:
+          accessModes:
+          - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+  externalRefs:
+  - id: git-secret-reference
+    apiVersion: openchoreo.dev/v1alpha1
+    kind: SecretReference
+    name: ${parameters.repository.secretRef}
+  resources:
+  - id: git-secret
+    includeWhen: ${has(parameters.repository.secretRef) && parameters.repository.secretRef != ""}
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-git-secret
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: ${workflowplane.secretStore}
+        target:
+          name: ${metadata.workflowRunName}-git-secret
+          creationPolicy: Owner
+          template:
+            type: ${externalRefs['git-secret-reference'].spec.template.type}
+        data: "${externalRefs['git-secret-reference'].spec.data.map(secret, {\n  \"secretKey\": secret.secretKey,\n  \"remoteRef\"\
+          : {\n    \"key\": secret.remoteRef.key,\n    \"property\": has(secret.remoteRef.property) && secret.remoteRef.property\
+          \ != \"\" ? secret.remoteRef.property : oc_omit()\n  }\n})}\n"
+  - id: registry-push-secret
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-registry-push-secret
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${workflowplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${metadata.workflowRunName}-registry-push-secret
+          creationPolicy: Owner
+          template:
+            type: kubernetes.io/dockerconfigjson
+            data:
+              .dockerconfigjson: '{{ .registrysecret | toString }}'
+        data:
+        - secretKey: registrysecret
+          remoteRef:
+            key: registry-push-secret
+            property: value
+  - id: publisher-oauth
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-publisher-oauth
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 1h
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: ${workflowplane.secretStore}
+        target:
+          name: ${metadata.workflowRunName}-publisher-oauth
+          creationPolicy: Owner
+        data:
+        - secretKey: client-secret
+          remoteRef:
+            key: workload-publisher-oauth
+            property: value
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterWorkflow
+metadata:
+  name: dockerfile-builder
+  labels:
+    openchoreo.dev/workflow-type: component
+  annotations:
+    openchoreo.dev/description: Build with a provided Dockerfile/Containerfile/Podmanfile
+spec:
+  workflowPlaneRef:
+    kind: ClusterWorkflowPlane
+    name: default
+  ttlAfterCompletion: 1d
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required:
+      - repository
+      properties:
+        repository:
+          type: object
+          description: Git repository configuration
+          required:
+          - url
+          properties:
+            url:
+              type: string
+              description: Git repository URL
+              x-openchoreo-component-parameter-repository-url: true
+            secretRef:
+              type: string
+              default: ''
+              description: Secret reference name for Git credentials
+              x-openchoreo-component-parameter-repository-secret-ref: true
+            revision:
+              type: object
+              default: {}
+              properties:
+                branch:
+                  type: string
+                  default: main
+                  description: Git branch to checkout
+                  x-openchoreo-component-parameter-repository-branch: true
+                commit:
+                  type: string
+                  default: ''
+                  description: Git commit SHA or reference (optional, defaults to latest)
+                  x-openchoreo-component-parameter-repository-commit: true
+            appPath:
+              type: string
+              default: .
+              description: Path to the application directory within the repository
+              x-openchoreo-component-parameter-repository-app-path: true
+        docker:
+          type: object
+          default: {}
+          description: Docker build configuration
+          properties:
+            context:
+              type: string
+              default: .
+              description: Docker build context path relative to the repository root
+            filePath:
+              type: string
+              default: ./Dockerfile
+              description: Path to the Dockerfile relative to the repository root
+        buildEnv:
+          type: array
+          default: []
+          description: 'Environment variables available during the build (passed as --env to podman build). Reference: https://docs.podman.io/en/stable/markdown/podman-build.1.html#env-env-value'
+          items:
+            type: object
+            required:
+            - name
+            - value
+            properties:
+              name:
+                type: string
+                description: Environment variable name
+              value:
+                type: string
+                description: Environment variable value
+        buildArgs:
+          type: array
+          default: []
+          description: 'Docker build arguments declared with ARG in the Dockerfile (passed as --build-arg). Reference: https://docs.podman.io/en/stable/markdown/podman-build.1.html#build-arg-arg-value'
+          items:
+            type: object
+            required:
+            - name
+            - value
+            properties:
+              name:
+                type: string
+                description: Build argument name
+              value:
+                type: string
+                description: Build argument value
+  runTemplate:
+    apiVersion: argoproj.io/v1alpha1
+    kind: Workflow
+    metadata:
+      name: ${metadata.workflowRunName}
+      namespace: ${metadata.namespace}
+    spec:
+      arguments:
+        parameters:
+        - name: component-name
+          value: ${metadata.labels['openchoreo.dev/component']}
+        - name: project-name
+          value: ${metadata.labels['openchoreo.dev/project']}
+        - name: workflowrun-name
+          value: ${metadata.workflowRunName}
+        - name: namespace-name
+          value: ${metadata.namespaceName}
+        - name: git-repo
+          value: ${parameters.repository.url}
+        - name: branch
+          value: ${parameters.repository.revision.branch}
+        - name: commit
+          value: ${parameters.repository.revision.commit}
+        - name: app-path
+          value: ${parameters.repository.appPath}
+        - name: docker-context
+          value: ${parameters.docker.context}
+        - name: dockerfile-path
+          value: ${parameters.docker.filePath}
+        - name: build-env
+          value: ${parameters.buildEnv}
+        - name: build-args
+          value: ${parameters.buildArgs}
+        - name: image-name
+          value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
+        - name: image-tag
+          value: v1
+        - name: git-secret
+          value: ${metadata.workflowRunName}-git-secret
+        - name: registry-push-secret
+          value: ${metadata.workflowRunName}-registry-push-secret
+      serviceAccountName: workflow-sa
+      entrypoint: build-workflow
+      templates:
+      - name: build-workflow
+        steps:
+        - - name: checkout-source
+            templateRef:
+              name: checkout-source
+              clusterScope: true
+              template: checkout
+        - - name: build-image
+            templateRef:
+              name: containerfile-build
+              clusterScope: true
+              template: build-image
+            arguments:
+              parameters:
+              - name: git-revision
+                value: '{{steps.checkout-source.outputs.parameters.git-revision}}'
+              - name: build-env
+                value: '{{workflow.parameters.build-env}}'
+              - name: build-args
+                value: '{{workflow.parameters.build-args}}'
+        - - name: publish-image
+            templateRef:
+              name: publish-image
+              clusterScope: true
+              template: publish-image
+            arguments:
+              parameters:
+              - name: git-revision
+                value: '{{steps.checkout-source.outputs.parameters.git-revision}}'
+        - - name: generate-workload-cr
+            templateRef:
+              name: generate-workload
+              clusterScope: true
+              template: generate-workload-cr
+            arguments:
+              parameters:
+              - name: image
+                value: '{{steps.publish-image.outputs.parameters.image}}'
+              - name: run-name
+                value: '{{workflow.parameters.workflowrun-name}}'
+              - name: source-commit
+                value: '{{steps.checkout-source.outputs.parameters.commit-sha}}'
+              - name: source-branch
+                value: '{{steps.checkout-source.outputs.parameters.source-branch}}'
+              - name: source-repository
+                value: '{{workflow.parameters.git-repo}}'
+              - name: source-authored-at
+                value: '{{steps.checkout-source.outputs.parameters.commit-authored-at}}'
+      volumeClaimTemplates:
+      - metadata:
+          name: workspace
+        spec:
+          accessModes:
+          - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+  externalRefs:
+  - id: git-secret-reference
+    apiVersion: openchoreo.dev/v1alpha1
+    kind: SecretReference
+    name: ${parameters.repository.secretRef}
+  resources:
+  - id: git-secret
+    includeWhen: ${has(parameters.repository.secretRef) && parameters.repository.secretRef != ""}
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-git-secret
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: ${workflowplane.secretStore}
+        target:
+          name: ${metadata.workflowRunName}-git-secret
+          creationPolicy: Owner
+          template:
+            type: ${externalRefs['git-secret-reference'].spec.template.type}
+        data: "${externalRefs['git-secret-reference'].spec.data.map(secret, {\n  \"secretKey\": secret.secretKey,\n  \"remoteRef\"\
+          : {\n    \"key\": secret.remoteRef.key,\n    \"property\": has(secret.remoteRef.property) && secret.remoteRef.property\
+          \ != \"\" ? secret.remoteRef.property : oc_omit()\n  }\n})}\n"
+  - id: registry-push-secret
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-registry-push-secret
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 15s
+        secretStoreRef:
+          name: ${workflowplane.secretStore}
+          kind: ClusterSecretStore
+        target:
+          name: ${metadata.workflowRunName}-registry-push-secret
+          creationPolicy: Owner
+          template:
+            type: kubernetes.io/dockerconfigjson
+            data:
+              .dockerconfigjson: '{{ .registrysecret | toString }}'
+        data:
+        - secretKey: registrysecret
+          remoteRef:
+            key: registry-push-secret
+            property: value
+  - id: publisher-oauth
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ${metadata.workflowRunName}-publisher-oauth
+        namespace: ${metadata.namespace}
+      spec:
+        refreshInterval: 1h
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: ${workflowplane.secretStore}
+        target:
+          name: ${metadata.workflowRunName}-publisher-oauth
+          creationPolicy: Owner
+        data:
+        - secretKey: client-secret
+          remoteRef:
+            key: workload-publisher-oauth
+            property: value
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterTrait
+metadata:
+  name: observability-alert-rule
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      properties:
+        description:
+          type: string
+          description: A human-readable description of what this alert rule monitors and when it triggers.
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+          default: warning
+          description: The severity level of alerts triggered by this rule. Determines alert priority and notification urgency.
+        source:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+              - log
+              - metric
+              - budget
+              description: The data source type for the alert rule.
+            query:
+              type: string
+              default: ''
+              description: The query expression for log-based alerts. Required when source type is 'log'.
+            metric:
+              type: string
+              default: ''
+              description: 'The predefined metric to monitor for metric-based alerts. Must be one of: cpu_usage, memory_usage.
+                Required when source type is ''metric''.'
+          required:
+          - type
+        condition:
+          type: object
+          properties:
+            window:
+              type: string
+              default: 5m
+              description: The time window over which data is aggregated before evaluating the alert condition (e.g. 5m, 10m,
+                30m, 1h).
+            interval:
+              type: string
+              default: 1m
+              description: The frequency at which the alert rule is evaluated (e.g. 1m, 5m, 15m, 30m).
+            operator:
+              type: string
+              enum:
+              - gt
+              - lt
+              - gte
+              - lte
+              - eq
+              default: gt
+              description: 'The comparison operator used to evaluate the condition against the threshold (gt: greater than,
+                lt: less than, gte: greater than or equal, lte: less than or equal, eq: equal).'
+            threshold:
+              type: integer
+              default: 10
+              description: The numeric threshold value used with the operator to determine when the alert triggers.
+      required:
+      - description
+      - source
+      - condition
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          default: true
+          description: Controls whether this alert rule is active. When disabled, the rule will not trigger alerts.
+        actions:
+          type: object
+          properties:
+            notifications:
+              type: object
+              properties:
+                channels:
+                  type: array
+                  items:
+                    type: string
+                  default: []
+                  description: The notification channel identifiers where alerts should be delivered. Configured per environment
+                    by platform engineers. If not provided, defaults to the environment's default notification channel.
+            incident:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                  default: false
+                  description: Enables incident creation when this alert fires. When enabled, a corresponding incident will
+                    be created in the incident management system.
+                triggerAiCostAnalysis:
+                  type: boolean
+                  default: false
+                  description: Enables AI-powered cost analysis when an incident is created for a budget alert. Provides automated
+                    cost breakdown and optimization recommendations. Requires incident.enabled to also be true and is only
+                    valid for budget source type.
+                triggerAiRca:
+                  type: boolean
+                  default: false
+                  description: Enables AI-powered root cause analysis when an incident is created. When enabled, provides
+                    automated reports of root causes for alert conditions. Requires incident.enabled to also be true.
+  validations:
+  - rule: ${(has(environmentConfigs.actions) && has(environmentConfigs.actions.notifications) && environmentConfigs.actions.notifications.channels.size()
+      > 0) || (has(environment.defaultNotificationChannel) && environment.defaultNotificationChannel != '')}
+    message: A notification channel is mandatory for alert rules (incident-only rules are not supported). Provide environmentConfigs.actions.notifications.channels
+      or set environment.defaultNotificationChannel.
+  - rule: ${!has(environmentConfigs.actions) || !has(environmentConfigs.actions.incident) || environmentConfigs.actions.incident.triggerAiRca
+      == false || environmentConfigs.actions.incident.enabled == true}
+    message: incident.enabled must be true when triggerAiRca is true. AI-powered root cause analysis requires incident creation
+      to be enabled.
+  - rule: ${!has(environmentConfigs.actions) || !has(environmentConfigs.actions.incident) || environmentConfigs.actions.incident.triggerAiCostAnalysis
+      == false || environmentConfigs.actions.incident.enabled == true}
+    message: incident.enabled must be true when triggerAiCostAnalysis is true. AI-powered cost analysis requires incident
+      creation to be enabled.
+  - rule: ${!has(environmentConfigs.actions) || !has(environmentConfigs.actions.incident) || environmentConfigs.actions.incident.triggerAiCostAnalysis
+      == false || parameters.source.type == 'budget'}
+    message: triggerAiCostAnalysis can only be enabled for budget source type alerts.
+  creates:
+  - targetPlane: observabilityplane
+    includeWhen: ${has(dataplane.observabilityPlaneRef)}
+    template:
+      apiVersion: openchoreo.dev/v1alpha1
+      kind: ObservabilityAlertRule
+      metadata:
+        name: ${metadata.name}-${trait.instanceName}
+        namespace: ${metadata.namespace}
+        labels:
+          openchoreo.dev/component-uid: ${metadata.componentUID}
+          openchoreo.dev/project-uid: ${metadata.projectUID}
+          openchoreo.dev/environment-uid: ${metadata.environmentUID}
+      spec:
+        name: ${trait.instanceName}
+        description: ${parameters.description}
+        severity: ${parameters.severity}
+        enabled: ${environmentConfigs.enabled}
+        source:
+          type: ${parameters.source.type}
+          query: ${parameters.source.query}
+          metric: ${parameters.source.metric}
+        condition:
+          window: ${parameters.condition.window}
+          interval: ${parameters.condition.interval}
+          operator: ${parameters.condition.operator}
+          threshold: ${parameters.condition.threshold}
+        actions:
+          notifications:
+            channels: "${(has(environmentConfigs.actions) && has(environmentConfigs.actions.notifications) && environmentConfigs.actions.notifications.channels.size()\
+              \ > 0)\n  ? environmentConfigs.actions.notifications.channels\n  : [environment.defaultNotificationChannel]}"
+          incident:
+            enabled: ${has(environmentConfigs.actions) && has(environmentConfigs.actions.incident) && (environmentConfigs.actions.incident.enabled
+              || environmentConfigs.actions.incident.triggerAiRca || environmentConfigs.actions.incident.triggerAiCostAnalysis)}
+            triggerAiCostAnalysis: ${has(environmentConfigs.actions) && has(environmentConfigs.actions.incident) && environmentConfigs.actions.incident.enabled
+              && environmentConfigs.actions.incident.triggerAiCostAnalysis}
+            triggerAiRca: ${has(environmentConfigs.actions) && has(environmentConfigs.actions.incident) && environmentConfigs.actions.incident.enabled
+              && environmentConfigs.actions.incident.triggerAiRca}
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterTrait
+metadata:
+  name: health-probes
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      $defs:
+        Handler:
+          title: Handler
+          description: Select the type of probe to use and configure its parameters
+          x-openchoreo-backstage-portal:
+            ui:options:
+              hideError: true
+          oneOf:
+          - title: None
+            type: object
+            maxProperties: 0
+          - title: HTTP GET
+            required:
+            - httpGet
+            properties:
+              httpGet:
+                type: object
+                title: ''
+                properties:
+                  port:
+                    type: integer
+                    minimum: 1
+                    maximum: 65535
+                    title: Port
+                  path:
+                    type: string
+                    default: /
+                    title: Path
+          - title: TCP socket
+            required:
+            - tcpSocket
+            properties:
+              tcpSocket:
+                type: object
+                title: ''
+                properties:
+                  port:
+                    type: integer
+                    minimum: 1
+                    maximum: 65535
+                    title: Port
+          - title: gRPC
+            required:
+            - grpc
+            properties:
+              grpc:
+                type: object
+                title: ''
+                properties:
+                  port:
+                    type: integer
+                    minimum: 1
+                    maximum: 65535
+                    title: Port
+                  service:
+                    type: string
+                    title: Service
+                    description: Optional name of the service to check. When unset, the overall gRPC health is used.
+          - title: Exec
+            required:
+            - exec
+            properties:
+              exec:
+                type: object
+                title: ''
+                properties:
+                  command:
+                    type: array
+                    title: Command
+                    description: Command to run inside the container. A zero exit code means healthy.
+                    items:
+                      type: string
+      x-openchoreo-backstage-portal:
+        ui:order:
+        - containerName
+        - liveness
+        - readiness
+        - startup
+      properties:
+        containerName:
+          type: string
+          default: main
+          title: Container name
+          description: Name of the container the probes are attached to. Defaults to 'main'.
+        liveness:
+          type: object
+          default: {}
+          title: Liveness probe
+          description: Restarts the container when it stops being healthy.
+          x-openchoreo-backstage-portal:
+            ui:order:
+            - enabled
+            - handler
+            - initialDelaySeconds
+            - periodSeconds
+            - timeoutSeconds
+            - failureThreshold
+          properties:
+            enabled:
+              type: boolean
+              default: false
+              title: Enabled
+              x-openchoreo-backstage-portal:
+                ui:widget: checkbox
+            handler:
+              $ref: '#/$defs/Handler'
+            initialDelaySeconds:
+              type: integer
+              default: 0
+              minimum: 0
+              title: Initial delay seconds
+              description: Seconds to wait after the container starts before the first probe.
+            periodSeconds:
+              type: integer
+              default: 10
+              minimum: 1
+              title: Period seconds
+            timeoutSeconds:
+              type: integer
+              default: 1
+              minimum: 1
+              title: Timeout seconds
+            failureThreshold:
+              type: integer
+              default: 3
+              minimum: 1
+              title: Failure threshold
+        readiness:
+          type: object
+          default: {}
+          title: Readiness probe
+          description: Removes the pod from service endpoints while it is not ready to receive traffic.
+          x-openchoreo-backstage-portal:
+            ui:order:
+            - enabled
+            - handler
+            - initialDelaySeconds
+            - periodSeconds
+            - timeoutSeconds
+            - failureThreshold
+            - successThreshold
+          properties:
+            enabled:
+              type: boolean
+              default: false
+              title: Enabled
+              x-openchoreo-backstage-portal:
+                ui:widget: checkbox
+            handler:
+              $ref: '#/$defs/Handler'
+            initialDelaySeconds:
+              type: integer
+              default: 0
+              minimum: 0
+              title: Initial delay seconds
+              description: Seconds to wait after the container starts before the first probe.
+            periodSeconds:
+              type: integer
+              default: 10
+              minimum: 1
+              title: Period seconds
+            timeoutSeconds:
+              type: integer
+              default: 1
+              minimum: 1
+              title: Timeout seconds
+            failureThreshold:
+              type: integer
+              default: 3
+              minimum: 1
+              title: Failure threshold
+            successThreshold:
+              type: integer
+              default: 1
+              minimum: 1
+              title: Success threshold
+              description: Consecutive successes before the pod is considered ready.
+        startup:
+          type: object
+          default: {}
+          title: Startup probe
+          description: Holds off the liveness and readiness probes until the container has finished starting.
+          x-openchoreo-backstage-portal:
+            ui:order:
+            - enabled
+            - handler
+            - initialDelaySeconds
+            - periodSeconds
+            - timeoutSeconds
+            - failureThreshold
+          properties:
+            enabled:
+              type: boolean
+              default: false
+              title: Enabled
+              x-openchoreo-backstage-portal:
+                ui:widget: checkbox
+            handler:
+              $ref: '#/$defs/Handler'
+            initialDelaySeconds:
+              type: integer
+              default: 0
+              minimum: 0
+              title: Initial delay seconds
+              description: Seconds to wait after the container starts before the first probe.
+            periodSeconds:
+              type: integer
+              default: 10
+              minimum: 1
+              title: Period seconds
+            timeoutSeconds:
+              type: integer
+              default: 1
+              minimum: 1
+              title: Timeout seconds
+            failureThreshold:
+              type: integer
+              default: 30
+              minimum: 1
+              title: Failure threshold
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          default: true
+          description: Master switch for this environment. When disabled, none of the probes are configured here.
+          x-openchoreo-backstage-portal:
+            ui:widget: checkbox
+  validations:
+  - rule: ${!parameters.liveness.enabled || (has(parameters.liveness.handler) && size([has(parameters.liveness.handler.httpGet),
+      has(parameters.liveness.handler.tcpSocket), has(parameters.liveness.handler.grpc), has(parameters.liveness.handler.exec)].filter(x,
+      x)) == 1 && (!has(parameters.liveness.handler.httpGet) || (has(parameters.liveness.handler.httpGet.port) && parameters.liveness.handler.httpGet.port
+      >= 1 && parameters.liveness.handler.httpGet.port <= 65535)) && (!has(parameters.liveness.handler.tcpSocket) || (has(parameters.liveness.handler.tcpSocket.port)
+      && parameters.liveness.handler.tcpSocket.port >= 1 && parameters.liveness.handler.tcpSocket.port <= 65535)) && (!has(parameters.liveness.handler.grpc)
+      || (has(parameters.liveness.handler.grpc.port) && parameters.liveness.handler.grpc.port >= 1 && parameters.liveness.handler.grpc.port
+      <= 65535)) && (!has(parameters.liveness.handler.exec) || size(parameters.liveness.handler.exec.command) > 0))}
+    message: When the liveness probe is enabled, its handler must specify exactly one action (httpGet, tcpSocket, gRPC, or
+      Exec) with a port between 1 and 65535, or a non-empty command for Exec.
+  - rule: ${!parameters.readiness.enabled || (has(parameters.readiness.handler) && size([has(parameters.readiness.handler.httpGet),
+      has(parameters.readiness.handler.tcpSocket), has(parameters.readiness.handler.grpc), has(parameters.readiness.handler.exec)].filter(x,
+      x)) == 1 && (!has(parameters.readiness.handler.httpGet) || (has(parameters.readiness.handler.httpGet.port) && parameters.readiness.handler.httpGet.port
+      >= 1 && parameters.readiness.handler.httpGet.port <= 65535)) && (!has(parameters.readiness.handler.tcpSocket) || (has(parameters.readiness.handler.tcpSocket.port)
+      && parameters.readiness.handler.tcpSocket.port >= 1 && parameters.readiness.handler.tcpSocket.port <= 65535)) && (!has(parameters.readiness.handler.grpc)
+      || (has(parameters.readiness.handler.grpc.port) && parameters.readiness.handler.grpc.port >= 1 && parameters.readiness.handler.grpc.port
+      <= 65535)) && (!has(parameters.readiness.handler.exec) || size(parameters.readiness.handler.exec.command) > 0))}
+    message: When the readiness probe is enabled, its handler must specify exactly one action (httpGet, tcpSocket, gRPC, or
+      Exec) with a port between 1 and 65535, or a non-empty command for Exec.
+  - rule: ${!parameters.startup.enabled || (has(parameters.startup.handler) && size([has(parameters.startup.handler.httpGet),
+      has(parameters.startup.handler.tcpSocket), has(parameters.startup.handler.grpc), has(parameters.startup.handler.exec)].filter(x,
+      x)) == 1 && (!has(parameters.startup.handler.httpGet) || (has(parameters.startup.handler.httpGet.port) && parameters.startup.handler.httpGet.port
+      >= 1 && parameters.startup.handler.httpGet.port <= 65535)) && (!has(parameters.startup.handler.tcpSocket) || (has(parameters.startup.handler.tcpSocket.port)
+      && parameters.startup.handler.tcpSocket.port >= 1 && parameters.startup.handler.tcpSocket.port <= 65535)) && (!has(parameters.startup.handler.grpc)
+      || (has(parameters.startup.handler.grpc.port) && parameters.startup.handler.grpc.port >= 1 && parameters.startup.handler.grpc.port
+      <= 65535)) && (!has(parameters.startup.handler.exec) || size(parameters.startup.handler.exec.command) > 0))}
+    message: When the startup probe is enabled, its handler must specify exactly one action (httpGet, tcpSocket, gRPC, or
+      Exec) with a port between 1 and 65535, or a non-empty command for Exec.
+  patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      where: ${environmentConfigs.enabled && parameters.liveness.enabled}
+    operations:
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/livenessProbe
+      value: ${parameters.liveness.handler}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/livenessProbe/initialDelaySeconds
+      value: ${parameters.liveness.initialDelaySeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/livenessProbe/periodSeconds
+      value: ${parameters.liveness.periodSeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/livenessProbe/timeoutSeconds
+      value: ${parameters.liveness.timeoutSeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/livenessProbe/failureThreshold
+      value: ${parameters.liveness.failureThreshold}
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      where: ${environmentConfigs.enabled && parameters.readiness.enabled}
+    operations:
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/readinessProbe
+      value: ${parameters.readiness.handler}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/readinessProbe/initialDelaySeconds
+      value: ${parameters.readiness.initialDelaySeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/readinessProbe/periodSeconds
+      value: ${parameters.readiness.periodSeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/readinessProbe/timeoutSeconds
+      value: ${parameters.readiness.timeoutSeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/readinessProbe/failureThreshold
+      value: ${parameters.readiness.failureThreshold}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/readinessProbe/successThreshold
+      value: ${parameters.readiness.successThreshold}
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      where: ${environmentConfigs.enabled && parameters.startup.enabled}
+    operations:
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/startupProbe
+      value: ${parameters.startup.handler}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/startupProbe/initialDelaySeconds
+      value: ${parameters.startup.initialDelaySeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/startupProbe/periodSeconds
+      value: ${parameters.startup.periodSeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/startupProbe/timeoutSeconds
+      value: ${parameters.startup.timeoutSeconds}
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/startupProbe/failureThreshold
+      value: ${parameters.startup.failureThreshold}
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterTrait
+metadata:
+  name: horizontal-pod-autoscaler
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      x-openchoreo-backstage-portal:
+        ui:order:
+        - replicas
+        - targetUtilization
+      properties:
+        replicas:
+          type: object
+          default: {}
+          title: Replicas
+          x-openchoreo-backstage-portal:
+            ui:order:
+            - min
+            - max
+          properties:
+            min:
+              type: integer
+              default: 1
+              minimum: 1
+              title: Minimum
+            max:
+              type: integer
+              default: 10
+              minimum: 1
+              title: Maximum
+          required:
+          - min
+          - max
+        targetUtilization:
+          type: object
+          default: {}
+          title: Target utilization
+          description: Target utilization levels the autoscaler maintains by adding or removing replicas.
+          x-openchoreo-backstage-portal:
+            ui:order:
+            - cpu
+            - memory
+          properties:
+            cpu:
+              type: integer
+              default: 80
+              minimum: 1
+              maximum: 100
+              title: CPU
+              description: Average CPU across pods, as a percentage of the pod's CPU request.
+            memory:
+              type: integer
+              minimum: 1
+              maximum: 100
+              title: Memory
+              description: Average memory across pods, as a percentage of the pod's memory request. Optional; when unset,
+                memory is not used for scaling.
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      x-openchoreo-backstage-portal:
+        ui:order:
+        - enabled
+        - minReplicas
+        - maxReplicas
+      properties:
+        enabled:
+          type: boolean
+          default: true
+          description: Controls whether autoscaling is active in this environment. When disabled, no HorizontalPodAutoscaler
+            is created.
+          x-openchoreo-backstage-portal:
+            ui:widget: radio
+        minReplicas:
+          type: integer
+          minimum: 1
+          description: Optional per-environment override for the lower replica bound.
+          x-openchoreo-backstage-portal:
+            ui:placeholder: Defaults to the value set in parameters
+        maxReplicas:
+          type: integer
+          minimum: 1
+          description: Optional per-environment override for the upper replica bound.
+          x-openchoreo-backstage-portal:
+            ui:placeholder: Defaults to the value set in parameters
+  validations:
+  - rule: '${(has(environmentConfigs.maxReplicas) ? environmentConfigs.maxReplicas : parameters.replicas.max) >= (has(environmentConfigs.minReplicas)
+      ? environmentConfigs.minReplicas : parameters.replicas.min)}'
+    message: maxReplicas must be greater than or equal to minReplicas.
+  creates:
+  - includeWhen: ${environmentConfigs.enabled}
+    template:
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: ${metadata.name}-${trait.instanceName}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        scaleTargetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: ${metadata.name}
+        minReplicas: '${has(environmentConfigs.minReplicas) ? environmentConfigs.minReplicas : parameters.replicas.min}
+
+          '
+        maxReplicas: '${has(environmentConfigs.maxReplicas) ? environmentConfigs.maxReplicas : parameters.replicas.max}
+
+          '
+        metrics: "${[\n  {\n    \"type\": \"Resource\",\n    \"resource\": {\n      \"name\": \"cpu\",\n      \"target\":\
+          \ {\"type\": \"Utilization\", \"averageUtilization\": parameters.targetUtilization.cpu}\n    }\n  }\n] + (has(parameters.targetUtilization.memory)\
+          \ ? [\n  {\n    \"type\": \"Resource\",\n    \"resource\": {\n      \"name\": \"memory\",\n      \"target\": {\"\
+          type\": \"Utilization\", \"averageUtilization\": parameters.targetUtilization.memory}\n    }\n  }\n] : [])}\n"
+  patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      where: ${environmentConfigs.enabled}
+    operations:
+    - op: remove
+      path: /spec/replicas
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterTrait
+metadata:
+  name: persistent-volume-claim
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      x-openchoreo-backstage-portal:
+        ui:order:
+        - containerName
+        - mountPath
+        - subPath
+        - accessMode
+        - readOnly
+      properties:
+        containerName:
+          type: string
+          default: main
+          title: Container name
+          description: Name of the container the volume is mounted into. Defaults to 'main'.
+        mountPath:
+          type: string
+          title: Mount path
+          description: Absolute path inside the container where the volume is mounted (e.g. /data).
+        subPath:
+          type: string
+          title: Sub path
+          description: Optional path within the volume to mount instead of its root.
+          x-openchoreo-backstage-portal:
+            ui:placeholder: Mounts the volume root when empty
+        accessMode:
+          type: string
+          title: Access mode
+          default: ReadWriteOnce
+          enum:
+          - ReadWriteOnce
+          - ReadOnlyMany
+          - ReadWriteMany
+          - ReadWriteOncePod
+        readOnly:
+          type: boolean
+          default: false
+          title: Read only
+          description: Mounts the volume as read-only in the container.
+      required:
+      - mountPath
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      x-openchoreo-backstage-portal:
+        ui:order:
+        - enabled
+        - size
+        - storageClass
+      properties:
+        enabled:
+          type: boolean
+          default: true
+          description: Controls whether persistent storage is provisioned in this environment. When disabled, no PersistentVolumeClaim
+            is created and the volume is not mounted.
+          x-openchoreo-backstage-portal:
+            ui:widget: radio
+        size:
+          type: string
+          default: 1Gi
+          description: Requested storage capacity for the volume (e.g. 1Gi, 10Gi).
+        storageClass:
+          type: string
+          description: Optional storage class for the volume. When unset, the cluster's default storage class is used.
+          x-openchoreo-backstage-portal:
+            ui:placeholder: Defaults to the cluster's default storage class
+  validations:
+  - rule: ${parameters.mountPath.startsWith('/')}
+    message: mountPath must be an absolute path starting with '/'.
+  creates:
+  - includeWhen: ${environmentConfigs.enabled}
+    template:
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: ${metadata.name}-${trait.instanceName}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        accessModes:
+        - ${parameters.accessMode}
+        resources:
+          requests:
+            storage: ${environmentConfigs.size}
+        storageClassName: '${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '''' ? environmentConfigs.storageClass
+          : oc_omit()}
+
+          '
+  patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      where: ${environmentConfigs.enabled}
+    operations:
+    - op: add
+      path: /spec/template/spec/volumes/-
+      value:
+        name: ${trait.instanceName}
+        persistentVolumeClaim:
+          claimName: ${metadata.name}-${trait.instanceName}
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      where: ${environmentConfigs.enabled}
+    operations:
+    - op: add
+      path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/volumeMounts/-
+      value:
+        name: ${trait.instanceName}
+        mountPath: ${parameters.mountPath}
+        readOnly: ${parameters.readOnly}
+        subPath: '${has(parameters.subPath) ? parameters.subPath : oc_omit()}
+
+          '
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterTrait
+metadata:
+  name: vertical-pod-autoscaler
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      x-openchoreo-backstage-portal:
+        ui:order:
+        - updateMode
+        - containerName
+        - controlledResources
+        - minAllowed
+        - maxAllowed
+      properties:
+        updateMode:
+          type: string
+          default: Auto
+          title: Update mode
+          description: How the autoscaler applies its recommendations. 'Auto' and 'Recreate' evict and recreate pods to apply
+            new resource requests, 'Initial' applies them only when a pod is first created, and 'Off' only reports recommendations
+            without changing running pods.
+          enum:
+          - 'Off'
+          - Initial
+          - Recreate
+          - Auto
+        containerName:
+          type: string
+          default: '*'
+          title: Container name
+          description: Name of the container the recommendations apply to. Use '*' to target every container in the pod.
+        controlledResources:
+          type: array
+          title: Controlled resources
+          description: Which compute resources the autoscaler manages for the container.
+          default:
+          - cpu
+          - memory
+          items:
+            type: string
+            enum:
+            - cpu
+            - memory
+        minAllowed:
+          type: object
+          title: Minimum allowed
+          description: Lower bound on the resource requests the autoscaler may recommend. Optional; when unset, no lower bound
+            is enforced.
+          x-openchoreo-backstage-portal:
+            ui:order:
+            - cpu
+            - memory
+          properties:
+            cpu:
+              type: string
+              title: CPU
+              x-openchoreo-backstage-portal:
+                ui:placeholder: e.g. 100m
+            memory:
+              type: string
+              title: Memory
+              x-openchoreo-backstage-portal:
+                ui:placeholder: e.g. 128Mi
+        maxAllowed:
+          type: object
+          title: Maximum allowed
+          description: Upper bound on the resource requests the autoscaler may recommend. Optional; when unset, no upper bound
+            is enforced.
+          x-openchoreo-backstage-portal:
+            ui:order:
+            - cpu
+            - memory
+          properties:
+            cpu:
+              type: string
+              title: CPU
+              x-openchoreo-backstage-portal:
+                ui:placeholder: e.g. 1
+            memory:
+              type: string
+              title: Memory
+              x-openchoreo-backstage-portal:
+                ui:placeholder: e.g. 512Mi
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      x-openchoreo-backstage-portal:
+        ui:order:
+        - enabled
+        - updateMode
+      properties:
+        enabled:
+          type: boolean
+          default: true
+          description: Controls whether vertical autoscaling is active in this environment. When disabled, no VerticalPodAutoscaler
+            is created.
+          x-openchoreo-backstage-portal:
+            ui:widget: radio
+        updateMode:
+          type: string
+          description: Optional per-environment override for the update mode.
+          enum:
+          - 'Off'
+          - Initial
+          - Recreate
+          - Auto
+          x-openchoreo-backstage-portal:
+            ui:placeholder: Defaults to the value set in parameters
+  creates:
+  - includeWhen: ${environmentConfigs.enabled}
+    template:
+      apiVersion: autoscaling.k8s.io/v1
+      kind: VerticalPodAutoscaler
+      metadata:
+        name: ${metadata.name}-${trait.instanceName}
+        namespace: ${metadata.namespace}
+        labels: ${metadata.labels}
+      spec:
+        targetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: ${metadata.name}
+        updatePolicy:
+          updateMode: '${has(environmentConfigs.updateMode) ? environmentConfigs.updateMode : parameters.updateMode}
+
+            '
+        resourcePolicy:
+          containerPolicies:
+          - containerName: ${parameters.containerName}
+            controlledResources: ${parameters.controlledResources}
+            minAllowed: "${(has(parameters.minAllowed) &&\n    ((has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu\
+              \ != '') ||\n     (has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '')))\n  ? {\n     \
+              \ \"cpu\": has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '' ? parameters.minAllowed.cpu : oc_omit(),\n\
+              \      \"memory\": has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '' ? parameters.minAllowed.memory\
+              \ : oc_omit()\n    }\n  : oc_omit()}\n"
+            maxAllowed: "${(has(parameters.maxAllowed) &&\n    ((has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu\
+              \ != '') ||\n     (has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '')))\n  ? {\n     \
+              \ \"cpu\": has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '' ? parameters.maxAllowed.cpu : oc_omit(),\n\
+              \      \"memory\": has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '' ? parameters.maxAllowed.memory\
+              \ : oc_omit()\n    }\n  : oc_omit()}\n"

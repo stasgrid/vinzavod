@@ -1,0 +1,2 @@
+FROM registry.fedoraproject.org/fedora:43
+RUN dnf -y --setopt=install_weak_deps=False install qemu-system-x86 qemu-img xorriso && dnf clean all

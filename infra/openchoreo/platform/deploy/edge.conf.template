@@ -1,0 +1,48 @@
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 1024; }
+http {
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+  server_tokens off;
+  log_format safe '$remote_addr $host $request_method $uri $status $request_time';
+  access_log /dev/stdout safe;
+  client_body_temp_path /tmp/client_body;
+  proxy_temp_path /tmp/proxy;
+  fastcgi_temp_path /tmp/fastcgi;
+  uwsgi_temp_path /tmp/uwsgi;
+  scgi_temp_path /tmp/scgi;
+  client_header_timeout 15s;
+  client_body_timeout 30s;
+  send_timeout 30s;
+  keepalive_timeout 20s;
+  client_max_body_size 3m;
+  large_client_header_buffers 4 16k;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:TLS:10m;
+  ssl_session_timeout 10m;
+  ssl_session_tickets off;
+  ssl_certificate /config/server.crt;
+  ssl_certificate_key /config/server.key;
+  limit_req_zone $binary_remote_addr zone=sign_in:10m rate=10r/s;
+  limit_conn_zone $binary_remote_addr zone=connections:10m;
+  map $request_method $mutation { default 1; GET 0; HEAD 0; OPTIONS 0; }
+  map "$mutation:$http_origin" $mlflow_csrf_reject {
+    default 1;
+    ~^0: 0;
+    "1:https://mlflow.platform.localhost:18443" 0;
+  }
+  proxy_http_version 1.1;
+  proxy_connect_timeout 10s;
+  proxy_send_timeout 180s;
+  proxy_read_timeout 360s;
+  proxy_set_header Connection "";
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_set_header X-Forwarded-Host $http_host;
+  proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_set_header X-Forge-Identity "";
+  proxy_set_header X-Edge-Auth "";
+  server { listen 8443 ssl default_server; server_name _; ssl_reject_handshake on; return 444; }
+@@SERVERS@@
+}

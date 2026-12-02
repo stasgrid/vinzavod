@@ -1,0 +1,103 @@
+# Area 4: alerting. alert-inbox = in-cluster webhook receiver (logs every alert payload -> visible in the
+# console's Logs tab). One ObservabilityAlertsNotificationChannel per environment, marked as env default.
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: alert-inbox
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Alert Inbox · приёмник алертов"
+    openchoreo.dev/description: "Webhook-приёмник: каждый сработавший алерт OpenChoreo пишется в лог (вкладка Logs) — без внешних аккаунтов"
+spec:
+  owner: {projectName: ai-pdlc-showcase}
+  componentType: {kind: ClusterComponentType, name: deployment/service}
+  autoDeploy: true
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Workload
+metadata:
+  name: alert-inbox-workload
+  namespace: default
+spec:
+  owner: {projectName: ai-pdlc-showcase, componentName: alert-inbox}
+  container:
+    image: docker.io/mendhak/http-https-echo:35
+    env:
+      - {key: HTTP_PORT, value: "8080"}
+      - {key: HTTPS_PORT, value: "8443"}
+      - {key: ECHO_BACK_TO_CLIENT, value: "false"}
+  endpoints:
+    webhook:
+      type: HTTP
+      port: 8080
+      displayName: "Alert webhook"
+      visibility: [project, namespace]
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertsNotificationChannel
+metadata:
+  name: showcase-webhook-development
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Webhook → Alert Inbox (development)"
+    openchoreo.dev/description: "Канал по умолчанию для окружения development: JSON-вебхук в компонент alert-inbox"
+spec:
+  environment: development
+  isEnvDefault: true
+  type: webhook
+  webhookConfig:
+    url: http://alert-inbox.dp-default-ai-pdlc-showc-development-d8b85520.svc.cluster.local:8080/openchoreo-alert/development
+    headers:
+      X-Source: {value: openchoreo-ai-pdlc-showcase}
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertsNotificationChannel
+metadata:
+  name: showcase-webhook-staging
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Webhook → Alert Inbox (staging)"
+    openchoreo.dev/description: "Канал по умолчанию для окружения staging: JSON-вебхук в компонент alert-inbox"
+spec:
+  environment: staging
+  isEnvDefault: true
+  type: webhook
+  webhookConfig:
+    url: http://alert-inbox.dp-default-ai-pdlc-showc-development-d8b85520.svc.cluster.local:8080/openchoreo-alert/staging
+    headers:
+      X-Source: {value: openchoreo-ai-pdlc-showcase}
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertsNotificationChannel
+metadata:
+  name: showcase-webhook-production
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Webhook → Alert Inbox (production)"
+    openchoreo.dev/description: "Канал по умолчанию для окружения production: JSON-вебхук в компонент alert-inbox"
+spec:
+  environment: production
+  isEnvDefault: true
+  type: webhook
+  webhookConfig:
+    url: http://alert-inbox.dp-default-ai-pdlc-showc-development-d8b85520.svc.cluster.local:8080/openchoreo-alert/production
+    headers:
+      X-Source: {value: openchoreo-ai-pdlc-showcase}
+---
+# OpenChoreo's generated NetworkPolicy only admits traffic from the project's own environment namespaces;
+# the observer (which sends the webhooks) lives in openchoreo-observability-plane, so allow it explicitly.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-observer-to-alert-inbox
+  namespace: dp-default-ai-pdlc-showc-development-d8b85520
+spec:
+  podSelector:
+    matchLabels: {openchoreo.dev/component: alert-inbox}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: openchoreo-observability-plane}
+      ports:
+        - {port: 8080, protocol: TCP}

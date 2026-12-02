@@ -1,0 +1,40 @@
+openchoreoApi:
+  http:
+    hostnames:
+    - api.openchoreo.localhost
+  config:
+    server:
+      publicUrl: http://api.openchoreo.localhost:18080
+    remoteConnect:
+      enabled: true
+      entrypointAddress: 127.0.0.1:30443
+      agentImage:
+        tag: 1.3.3
+backstage:
+  secretName: backstage-secrets
+  baseUrl: http://openchoreo.localhost:18080
+  http:
+    hostnames:
+    - openchoreo.localhost
+  database:
+    sqlite:
+      persistence:
+        enabled: true
+        size: 2Gi
+portalAssistant:
+  config:
+    observerApiUrl: http://observer.openchoreo.localhost:11080
+security:
+  oidc:
+    issuer: http://thunder.openchoreo.localhost:18080
+    jwksUrl: http://thunder.openchoreo.localhost:18080/oauth2/jwks
+    authorizationUrl: http://thunder.openchoreo.localhost:18080/oauth2/authorize
+    tokenUrl: http://thunder.openchoreo.localhost:18080/oauth2/token
+gateway:
+  httpPort: 8080
+  httpsPort: 8443
+  tls:
+    enabled: false
+features:
+  secretManagement:
+    enabled: true

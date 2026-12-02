@@ -4,15 +4,28 @@ Uses `openhands-sdk==1.62.0`, not the legacy OpenHands CLI or a generated templa
 The backend environment stays independent. Python 3.12 is installed in `.venv-agent`.
 
 ```sh
-cd /home/stanislavgrid/software-factory
+# From the repository root, create the independent agent environment.
+uv venv --python 3.12 .venv-agent
+# For a fresh installation:
+cp -n agent_runtime/runtime.env.example agent_runtime/runtime.env
 uv pip install --python .venv-agent/bin/python -r requirements-agent.txt
-# Keep this bridge running in a separate process (or supervise with your service manager):
+```
+
+With the Kubernetes Ollama service available, start this bridge in a dedicated terminal at the repository root:
+
+```sh
 .venv-agent/bin/python -m agent_runtime.ollama_bridge
-# runtime.env is also suitable as a systemd EnvironmentFile (no secrets).
+```
+
+In a second terminal at the repository root, run the included example with an empty workspace:
+
+```sh
 set -a
 . agent_runtime/runtime.env
 set +a
-.venv-agent/bin/python -m agent_runtime PROMPT_FILE WORKSPACE OUTPUT_FILE
+run_dir=$(mktemp -d)
+mkdir "$run_dir/workspace"
+.venv-agent/bin/python -m agent_runtime agent_runtime/examples/prompt.txt "$run_dir/workspace" "$run_dir/result.json"
 ```
 
 The three arguments are file/directory paths, not prompt text. Exit 0 publishes

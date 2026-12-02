@@ -1,0 +1,50 @@
+# Synthetic users: a CronJob component (every 2 min, ~60 s) that drives real traffic through
+# snip-web -> snip-api/snip-analytics -> Postgres/Valkey so logs, metrics, traces and alerts aren't empty.
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: snip-traffic
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Snip Traffic · синтетические пользователи"
+    openchoreo.dev/description: "CronJob каждые 2 минуты: создаёт короткие ссылки, кликает по ним, читает аналитику и иногда бьёт в несуществующие ссылки (404)"
+spec:
+  owner: {projectName: ai-pdlc-showcase}
+  componentType: {kind: ClusterComponentType, name: cronjob/scheduled-task}
+  autoDeploy: true
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Workload
+metadata:
+  name: snip-traffic-workload
+  namespace: default
+spec:
+  owner: {projectName: ai-pdlc-showcase, componentName: snip-traffic}
+  container:
+    image: docker.io/curlimages/curl:8.11.1
+    command: ["/bin/sh", "-c"]
+    args:
+      - |
+        W="${WEB_URL%/}"; echo "synthetic traffic -> $W"
+        SITES="openchoreo.dev github.com/openchoreo kubernetes.io go.dev opentelemetry.io prometheus.io valkey.io nats.io postgresql.org"
+        USERS="anna boris vera grigory"
+        i=0
+        for s in $SITES; do
+          i=$((i+1)); u=$(echo $USERS | cut -d' ' -f$(( (i % 4) + 1 )))
+          code=$(curl -s -m 10 -X POST "$W/api/shorten" -H 'Content-Type: application/json' \
+                 -d "{\"url\":\"https://$s/?r=$(date +%s)$i\",\"username\":\"$u\"}" | sed -n 's/.*"short_code":"\([^"]*\)".*/\1/p')
+          echo "shortened $s -> $code (user $u)"
+          for k in 1 2 3; do curl -s -m 5 -o /dev/null -w "click /r/$code -> %{http_code}\n" "$W/r/$code"; done
+          curl -s -m 5 -o /dev/null -w "analytics -> %{http_code}\n" "$W/api/analytics/$code"
+          curl -s -m 5 -o /dev/null "$W/api/analytics/top"
+          curl -s -m 5 -o /dev/null "$W/api/urls?username=$u"
+          [ $((i % 3)) -eq 0 ] && curl -s -m 5 -o /dev/null -w "missing link -> %{http_code}\n" "$W/r/missing-$i"
+          sleep 4
+        done
+        echo done
+  dependencies:
+    endpoints:
+      - component: snip-web
+        name: webapp
+        visibility: project
+        envBindings: {address: WEB_URL}

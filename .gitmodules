@@ -1,0 +1,4 @@
+[submodule "openchoreo"]
+	path = infra/openchoreo/upstream
+	url = https://github.com/openchoreo/openchoreo.git
+	shallow = true

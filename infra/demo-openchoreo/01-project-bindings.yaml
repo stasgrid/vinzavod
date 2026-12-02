@@ -1,0 +1,34 @@
+# Project-level bindings: create the data-plane namespaces for each environment
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ProjectReleaseBinding
+metadata:
+  name: ai-pdlc-showcase-development
+  namespace: default
+spec:
+  environment: development
+  owner:
+    projectName: ai-pdlc-showcase
+  projectRelease: ai-pdlc-showcase-6d675ddbf6
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ProjectReleaseBinding
+metadata:
+  name: ai-pdlc-showcase-staging
+  namespace: default
+spec:
+  environment: staging
+  owner:
+    projectName: ai-pdlc-showcase
+  projectRelease: ai-pdlc-showcase-6d675ddbf6
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ProjectReleaseBinding
+metadata:
+  name: ai-pdlc-showcase-production
+  namespace: default
+spec:
+  environment: production
+  owner:
+    projectName: ai-pdlc-showcase
+  projectRelease: ai-pdlc-showcase-6d675ddbf6

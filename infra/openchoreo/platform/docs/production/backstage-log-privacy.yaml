@@ -1,0 +1,11 @@
+# Backstage's incomingRequest middleware includes raw OAuth query strings.
+# Keep application/audit/error records; HTTP access records come from the
+# edge's URI-only log instead. Supported by the deployed rootLogger service.
+backstage:
+  appConfig:
+    backend:
+      logger:
+        overrides:
+          - matchers:
+              type: incomingRequest
+            level: warn

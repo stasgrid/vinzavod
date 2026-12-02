@@ -1,0 +1,115 @@
+# Area 2: Build from Git via ClusterWorkflow (dockerfile-builder) + autoDeploy.
+# Source: https://github.com/openchoreo/sample-workloads/tree/main/project-url-shortener
+# appPath points at the project root (no workload.yaml there) so each build only swaps the
+# container image in the Workload; endpoints/dependencies live in 03-resources-and-wiring.yaml.
+apiVersion: openchoreo.dev/v1alpha1
+kind: Project
+metadata:
+  name: ai-pdlc-showcase
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "AI PDLC · витрина"
+    openchoreo.dev/description: "Сквозной AI PDLC: коммит → сборка из Git → автодеплой → продвижение dev→staging→prod → автомасштабирование, наблюдаемость и алерты"
+spec:
+  deploymentPipelineRef:
+    kind: DeploymentPipeline
+    name: default
+  type:
+    kind: ClusterProjectType
+    name: default
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: snip-api
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Snip API · сокращатель ссылок"
+    openchoreo.dev/description: "Go REST API: создаёт короткие ссылки и делает редиректы; Postgres + кэш Valkey, трассировка OTel"
+spec:
+  owner: {projectName: ai-pdlc-showcase}
+  componentType: {kind: ClusterComponentType, name: deployment/service}
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: dockerfile-builder
+    parameters:
+      repository:
+        url: https://github.com/openchoreo/sample-workloads
+        revision: {branch: main}
+        appPath: /project-url-shortener
+      docker:
+        context: /project-url-shortener/api-service
+        filePath: /project-url-shortener/api-service/Dockerfile
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: snip-analytics
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Snip Analytics · аналитика кликов"
+    openchoreo.dev/description: "Go-сервис статистики переходов: топ ссылок, клики по пользователям; Postgres + Valkey + события NATS"
+spec:
+  owner: {projectName: ai-pdlc-showcase}
+  componentType: {kind: ClusterComponentType, name: deployment/service}
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: dockerfile-builder
+    parameters:
+      repository:
+        url: https://github.com/openchoreo/sample-workloads
+        revision: {branch: main}
+        appPath: /project-url-shortener
+      docker:
+        context: /project-url-shortener/analytics-service
+        filePath: /project-url-shortener/analytics-service/Dockerfile
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: snip-web
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Snip Web · веб-интерфейс"
+    openchoreo.dev/description: "Go веб-фронтенд: UI сокращателя ссылок, проксирует запросы в Snip API и Snip Analytics"
+spec:
+  owner: {projectName: ai-pdlc-showcase}
+  componentType: {kind: ClusterComponentType, name: deployment/web-application}
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: dockerfile-builder
+    parameters:
+      repository:
+        url: https://github.com/openchoreo/sample-workloads
+        revision: {branch: main}
+        appPath: /project-url-shortener
+      docker:
+        context: /project-url-shortener/frontend
+        filePath: /project-url-shortener/frontend/Dockerfile
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: greeter
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: "Greeter · эталон продвижения"
+    openchoreo.dev/description: "Go-сервис из openchoreo/sample-workloads; собирается из Git и проходит конвейер development → staging → production"
+spec:
+  owner: {projectName: ai-pdlc-showcase}
+  componentType: {kind: ClusterComponentType, name: deployment/service}
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: dockerfile-builder
+    parameters:
+      repository:
+        url: https://github.com/openchoreo/sample-workloads
+        revision: {branch: main}
+        appPath: /service-go-greeter
+      docker:
+        context: /service-go-greeter
+        filePath: /service-go-greeter/Dockerfile

@@ -1,0 +1,243 @@
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
+
+global:
+  installationMode: "singleCluster" # supports "singleCluster", "multiClusterExporter", "multiClusterReceiver"
+  # Registry override for the module's own container images (adapter).
+  # When set, it replaces the registry host of each image repository. May
+  # include a path (e.g. registry.example.com/ghcr.io) for path-preserving
+  # mirrors. Empty uses each image's default registry.
+  # NOTE: subchart images are governed by the subcharts' own keys — the
+  # kube-prometheus-stack subchart honors its own global.imageRegistry (this
+  # same key flows to it). In multiClusterExporter mode the PrometheusAgent CR
+  # carries no spec.image, so the operator spawns it with its compiled-in
+  # default image; set spec.image explicitly when mirroring.
+  imageRegistry: ""
+  # Pull secrets for the module's own pods, for authenticated mirrors.
+  # e.g. imagePullSecrets: [{name: my-registry-cred}]
+  imagePullSecrets: []
+
+kube-prometheus-stack:
+  enabled: true
+
+  fullnameOverride: openchoreo-observability
+
+  prometheusOperator:
+    enabled: true
+    fullnameOverride: prometheus-operator
+
+    resources:
+      limits:
+        cpu: 40m
+        memory: 60Mi
+      requests:
+        cpu: 20m
+        memory: 30Mi
+
+  crds:
+    enabled: true
+
+  cleanPrometheusOperatorObjectNames: true
+
+  prometheus:
+    enabled: true
+    prometheusSpec:
+      # Pinned ahead of the chart default (92.11.0 ships v3.15.0-distroless)
+      image:
+        tag: v3.15.1-distroless
+      enableRemoteWriteReceiver: true
+      serviceMonitorNamespaceSelector: {}
+      serviceMonitorSelector: {}
+      serviceMonitorSelectorNilUsesHelmValues: false
+      ruleNamespaceSelector: {}
+      ruleSelector: {}
+      ruleSelectorNilUsesHelmValues: false
+      storageSpec:
+        volumeClaimTemplate:
+          spec:
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: 10Gi
+            # storageClassName: ""
+            # storageClassName is deliberately commented out:
+            # omitting the key means "use the cluster's default StorageClass",
+            # whereas storageClassName: "" means "disable dynamic provisioning".
+            # On a cluster with no default StorageClass, pass one explicitly:
+
+      # Retention is bounded by time and by size; whichever trips first evicts
+      # the oldest data. retentionSize must stay below the volume size.
+      # Keep retentionSize at ~80% of storage; change both together.
+      retention: 10d
+      retentionSize: 8GiB
+    service:
+      port: 9091
+      reloaderWebPort: 8081
+      type: ClusterIP
+
+  alertmanager:
+    enabled: true
+    alertmanagerSpec:
+      podMetadata:
+        name: alertmanager
+      resources:
+        requests:
+          memory: "100Mi"
+          cpu: "50m"
+        limits:
+          memory: "200Mi"
+          cpu: "100m"
+      # Persist silences and the notification log (dedup state) so a restart
+      # doesn't drop silences or re-notify for alerts already sent.
+      # storageClassName is omitted on purpose — same as
+      # prometheus.prometheusSpec.storageSpec above. To opt out:
+      #   --set-json 'kube-prometheus-stack.alertmanager.alertmanagerSpec.storage.emptyDir={}'
+      storage:
+        volumeClaimTemplate:
+          spec:
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: 1Gi
+    config:
+      global:
+        resolve_timeout: 5m
+      route:
+        group_by: ["alertname"]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 12h
+        receiver: "null"
+        routes:
+          - receiver: "openchoreo-alerts"
+            matchers:
+              - openchoreo_alert = true
+      receivers:
+        - name: "openchoreo-alerts"
+          webhook_configs:
+            - url: "http://metrics-adapter:9099/api/v1alpha1/alerts/webhook"
+              send_resolved: false
+        - name: "null"
+
+  grafana:
+    enabled: false
+    fullnameOverride: grafana
+    adminUser: admin
+    adminPassword: admin
+    sidecar:
+      dashboards:
+        enabled: false
+      datasources:
+        enabled: false
+    defaultDashboardsEnabled: false
+    datasources:
+      datasources.yaml:
+        apiVersion: 1
+        datasources:
+          - name: Prometheus
+            type: prometheus
+            access: proxy
+            url: http://openchoreo-observability-prometheus:9091
+            isDefault: true
+    grafana.ini:
+      unified_alerting:
+        enabled: true
+
+  kubernetesServiceMonitors:
+    enabled: true
+
+  kubeStateMetrics:
+    enabled: true
+
+  kube-state-metrics:
+    fullnameOverride: kube-state-metrics
+    collectors:
+      - pods
+    metricAllowlist:
+      - kube_pod_completion_time
+      - kube_pod_container_resource_limits
+      - kube_pod_container_resource_requests
+      - kube_pod_info
+      - kube_pod_init_container_resource_limits
+      - kube_pod_init_container_resource_requests
+      - kube_pod_labels
+      - kube_pod_start_time
+      - kube_pod_status_phase
+    metricLabelsAllowlist:
+      - pods=[openchoreo.dev/component-uid,openchoreo.dev/project-uid,openchoreo.dev/environment-uid,openchoreo.dev/namespace,openchoreo.dev/component,openchoreo.dev/project,openchoreo.dev/environment]
+
+  thanosRuler:
+    enabled: false
+
+  defaultRules:
+    create: false
+
+  kubelet:
+    enabled: true
+
+  kubeApiServer:
+    enabled: false
+
+  kubeControllerManager:
+    enabled: false
+
+  coreDns:
+    enabled: false
+
+  kubeEtcd:
+    enabled: false
+
+  kubeScheduler:
+    enabled: false
+
+  kubeProxy:
+    enabled: false
+
+  nodeExporter:
+    enabled: false
+
+adapter:
+  image:
+    repository: "cr.openchoreo.dev/openchoreo/observability-metrics-prometheus-adapter"
+    tag: "" # Defaults to Chart.AppVersion via the template
+    pullPolicy: IfNotPresent
+  logLevel: "INFO" # Supports DEBUG, INFO, WARN, ERROR
+  resources:
+    limits:
+      cpu: 100m
+      memory: 128Mi
+    requests:
+      cpu: 20m
+      memory: 64Mi
+
+## -----------------------------------------------------------
+## Prometheus customizations
+## -----------------------------------------------------------
+
+prometheusCustomizations:
+  http:
+    observabilityPlaneUrl: "" # multiClusterExporter: remote write receiver URL (e.g., http://prometheus.<gateway-domain>:9091/api/v1/write)
+    hostnames: [] # multiClusterReceiver: hostnames for the gateway HTTPRoute
+  remoteWrite:
+    tlsInsecureSkipVerify: false # multiClusterExporter: skip TLS verification for self-signed certs on the receiver
+  agent:
+    # multiClusterExporter only. The PrometheusAgent CR carries no spec.image by
+    # default, so the operator would spawn it with its compiled-in default
+    # Prometheus image (v3.14.0 for operator v0.94.1). Pinned here for the same
+    # reason as kube-prometheus-stack.prometheus.prometheusSpec.image.tag above.
+    # Empty falls back to the operator default.
+    image: "quay.io/prometheus/prometheus:v3.15.1-distroless"
+    # multiClusterExporter only. The PrometheusAgent buffers samples the receiver
+    # has not yet acked in a WAL; on an emptyDir those are lost if the pod
+    # restarts while the receiver is unreachable. Off by default so exporter
+    # clusters install with no storage dependency. If storageClassName is empty
+    # the cluster's default StorageClass is used; with no default the PVC stays
+    # Pending and the agent never starts.
+    persistence:
+      enabled: false
+      size: 2Gi
+      storageClassName: ""
+      accessMode: ReadWriteOnce
+

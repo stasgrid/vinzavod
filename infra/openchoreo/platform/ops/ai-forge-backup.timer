@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily AI Forge cold backup
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+RandomizedDelaySec=10m
+AccuracySec=1m
+Unit=ai-forge-backup.service
+
+[Install]
+WantedBy=timers.target

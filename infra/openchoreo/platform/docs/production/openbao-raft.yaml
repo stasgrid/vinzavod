@@ -1,0 +1,63 @@
+# One voter on this machine. Original data-openbao-0 PVC remains retained.
+server:
+  image:
+    registry: quay.io
+    repository: openbao/openbao
+    tag: 2.5.1@sha256:87d715029a47328172774638cabfeb04d5b356678d660621b796b6a671f93581
+  ha:
+    enabled: false
+    clusterAddr: https://127.0.0.1:8201
+  standalone:
+    enabled: true
+    config: |
+      ui = false
+      listener "tcp" {
+        tls_disable = 1
+        address = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+      storage "raft" {
+        path = "/openbao/raft/raft"
+        node_id = "openbao-0"
+      }
+      disable_mlock = true
+      audit "file" "file" {
+        options {
+          file_path = "/openbao/audit/audit.log"
+          log_raw = "false"
+          mode = "0600"
+        }
+      }
+  volumes:
+    - name: raft-production
+      persistentVolumeClaim:
+        claimName: raft-production-openbao-0
+    - name: temporary
+      emptyDir:
+        sizeLimit: 64Mi
+  volumeMounts:
+    - name: raft-production
+      mountPath: /openbao/raft
+    - name: temporary
+      mountPath: /tmp
+  statefulSet:
+    securityContext:
+      pod:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      container:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi

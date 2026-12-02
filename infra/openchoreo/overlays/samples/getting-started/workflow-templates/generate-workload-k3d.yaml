@@ -1,0 +1,225 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterWorkflowTemplate
+metadata:
+  name: generate-workload
+spec:
+  templates:
+  - name: generate-workload-cr
+    inputs:
+      parameters:
+      - name: image
+      - name: run-name
+      - name: source-commit
+        default: ''
+      - name: source-branch
+        default: ''
+      - name: source-repository
+        default: ''
+      - name: source-authored-at
+        default: ''
+      - name: openchoreo-cli-image
+        default: ghcr.io/openchoreo/openchoreo-cli:latest-dev
+      - name: oauth-token-url
+        default: http://host.k3d.internal:18080/oauth2/token
+      - name: oauth-host-header
+        default: thunder.openchoreo.localhost
+      - name: oauth-client-id
+        default: openchoreo-workload-publisher-client
+      - name: oauth-client-secret
+        default: ''
+      - name: oauth-scope
+        default: ''
+      - name: api-server-url
+        default: http://host.k3d.internal:18080
+      - name: api-server-host-header
+        default: api.openchoreo.localhost
+    volumes:
+    - name: tools
+      emptyDir: {}
+    initContainers:
+    - name: copy-occ
+      image: '{{inputs.parameters.openchoreo-cli-image}}'
+      command:
+      - sh
+      - -c
+      - mkdir -p /tools/bin && cp /usr/local/bin/occ /tools/bin/occ
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+      volumeMounts:
+      - name: tools
+        mountPath: /tools
+    container:
+      image: ghcr.io/openchoreo/podman-runner:v1.2
+      env:
+      - name: IMAGE
+        value: '{{inputs.parameters.image}}'
+      - name: RUN_NAME
+        value: '{{inputs.parameters.run-name}}'
+      - name: SOURCE_COMMIT
+        value: '{{inputs.parameters.source-commit}}'
+      - name: SOURCE_BRANCH
+        value: '{{inputs.parameters.source-branch}}'
+      - name: SOURCE_REPOSITORY
+        value: '{{inputs.parameters.source-repository}}'
+      - name: SOURCE_AUTHORED_AT
+        value: '{{inputs.parameters.source-authored-at}}'
+      - name: PROJECT_NAME
+        value: '{{workflow.parameters.project-name}}'
+      - name: COMPONENT_NAME
+        value: '{{workflow.parameters.component-name}}'
+      - name: NAMESPACE_NAME
+        value: '{{workflow.parameters.namespace-name}}'
+      - name: APP_PATH
+        value: '{{workflow.parameters.app-path}}'
+      - name: OAUTH_URL
+        value: '{{inputs.parameters.oauth-token-url}}'
+      - name: OAUTH_HOST
+        value: '{{inputs.parameters.oauth-host-header}}'
+      - name: CLIENT_ID
+        value: '{{inputs.parameters.oauth-client-id}}'
+      - name: CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: '{{workflow.name}}-publisher-oauth'
+            key: client-secret
+      - name: OAUTH_SCOPE
+        value: '{{inputs.parameters.oauth-scope}}'
+      - name: API_URL
+        value: '{{inputs.parameters.api-server-url}}'
+      - name: API_HOST
+        value: '{{inputs.parameters.api-server-host-header}}'
+      command:
+      - sh
+      - -c
+      args:
+      - "set -e\n\nexport PATH=\"/tools/bin:${PATH}\"\nexport HOME=\"/tmp/openchoreo\"\
+        \nmkdir -p \"${HOME}\"\n\nWORK_DIR=\"/tmp/openchoreo-workload\"\nmkdir -p\
+        \ \"${WORK_DIR}\"\nDESCRIPTOR_PATH=\"/mnt/vol/source${APP_PATH:+/${APP_PATH#/}}\"\
+        \nOUTPUT_PATH=\"${WORK_DIR}/workload-cr.yaml\"\nWORKLOAD_JSON=\"${WORK_DIR}/workload-cr.json\"\
+        \n\necho \">> Image: ${IMAGE}\"\necho \">> occ version: $(occ version 2>/dev/null\
+        \ || echo 'unknown')\"\necho \">> Descriptor path: ${DESCRIPTOR_PATH}\"\n\
+        echo \">> Namespace: ${NAMESPACE_NAME}, Project: ${PROJECT_NAME}, Component:\
+        \ ${COMPONENT_NAME}\"\nif [ -f \"${DESCRIPTOR_PATH}/workload.yaml\" ]; then\n\
+        \  echo \">> Workload descriptor: found (${DESCRIPTOR_PATH}/workload.yaml)\"\
+        \nelse\n  echo \">> Workload descriptor: not found (will generate default\
+        \ workload)\"\nfi\n\nif [ ! -d \"$DESCRIPTOR_PATH\" ]; then\n  echo \">> Error:\
+        \ The specified application path '$APP_PATH' does not exist in the repository\"\
+        \n  echo \">> Hint: Verify that the application path points to a valid directory\
+        \ in your repository.\"\n  echo \">> Repository contents:\"\n  ls -la /mnt/vol/source/\n\
+        \  exit 1\nfi\n\n# --- Step 1: Generate workload CR using occ ---\nWORKLOAD_FROM_SOURCE=\"\
+        false\"\nif [ -f \"${DESCRIPTOR_PATH}/workload.yaml\" ]; then\n  WORKLOAD_FROM_SOURCE=\"\
+        true\"\n  echo \">> Generating workload CR from workload descriptor\"\n  cd\
+        \ \"${DESCRIPTOR_PATH}\"\n  occ workload create \\\n    --namespace \"${NAMESPACE_NAME}\"\
+        \ \\\n    --project \"${PROJECT_NAME}\" \\\n    --component \"${COMPONENT_NAME}\"\
+        \ \\\n    --image \"${IMAGE}\" \\\n    --descriptor \"workload.yaml\" \\\n\
+        \    --source-commit \"${SOURCE_COMMIT}\" \\\n    --source-branch \"${SOURCE_BRANCH}\"\
+        \ \\\n    --source-repository \"${SOURCE_REPOSITORY}\" \\\n    --source-authored-at\
+        \ \"${SOURCE_AUTHORED_AT}\" \\\n    -o \"${OUTPUT_PATH}\"\nelse\n  echo \"\
+        >> Generating default workload CR\"\n  cd \"${DESCRIPTOR_PATH}\"\n  occ workload\
+        \ create \\\n    --namespace \"${NAMESPACE_NAME}\" \\\n    --project \"${PROJECT_NAME}\"\
+        \ \\\n    --component \"${COMPONENT_NAME}\" \\\n    --image \"${IMAGE}\" \\\
+        \n    --source-commit \"${SOURCE_COMMIT}\" \\\n    --source-branch \"${SOURCE_BRANCH}\"\
+        \ \\\n    --source-repository \"${SOURCE_REPOSITORY}\" \\\n    --source-authored-at\
+        \ \"${SOURCE_AUTHORED_AT}\" \\\n    -o \"${OUTPUT_PATH}\"\nfi\n\n# --- Step\
+        \ 2: Convert workload CR YAML to JSON ---\nyq -o=json 'del(.apiVersion) |\
+        \ del(.kind)' \"${OUTPUT_PATH}\" \\\n  > \"${WORK_DIR}/workload-cr-raw.json\"\
+        \njq -c '.' \"${WORK_DIR}/workload-cr-raw.json\" \\\n  > \"${WORKLOAD_JSON}\"\
+        \n\necho \">> Generated workload JSON payload:\"\ncat \"${WORKLOAD_JSON}\"\
+        \n\n# --- Step 3: Get OAuth token ---\necho \">> Requesting OAuth token from\
+        \ ${OAUTH_URL}\"\nif [ -n \"${OAUTH_SCOPE}\" ]; then\n  TOKEN_RESPONSE=$(curl\
+        \ -s --fail-with-body \\\n    -X POST \"${OAUTH_URL}\" \\\n    -H \"Host:\
+        \ ${OAUTH_HOST}\" \\\n    --data-urlencode \"grant_type=client_credentials\"\
+        \ \\\n    --data-urlencode \"client_id=${CLIENT_ID}\" \\\n    --data-urlencode\
+        \ \"client_secret=${CLIENT_SECRET}\" \\\n    --data-urlencode \"scope=${OAUTH_SCOPE}\"\
+        )\nelse\n  TOKEN_RESPONSE=$(curl -s --fail-with-body \\\n    -X POST \"${OAUTH_URL}\"\
+        \ \\\n    -H \"Host: ${OAUTH_HOST}\" \\\n    --data-urlencode \"grant_type=client_credentials\"\
+        \ \\\n    --data-urlencode \"client_id=${CLIENT_ID}\" \\\n    --data-urlencode\
+        \ \"client_secret=${CLIENT_SECRET}\")\nfi\n\nACCESS_TOKEN=$(echo \"${TOKEN_RESPONSE}\"\
+        \ | grep -o '\"access_token\":\"[^\"]*\"' | cut -d'\"' -f4)\n\nif [ -z \"\
+        ${ACCESS_TOKEN}\" ]; then\n  echo \">> Failed to get access token: ${TOKEN_RESPONSE}\"\
+        \n  exit 1\nfi\n\necho \">> Successfully obtained access token\"\n\n# ---\
+        \ Step 4: Create or update workload via API server ---\nWORKLOAD_NAME=$(yq\
+        \ -r '.metadata.name' \"${WORKLOAD_JSON}\")\n\necho \">> Creating workload\
+        \ via ${API_URL}/api/v1/namespaces/${NAMESPACE_NAME}/workloads\"\nRESPONSE=$(curl\
+        \ -s -w \"\\n%{http_code}\" \\\n  -X POST \"${API_URL}/api/v1/namespaces/${NAMESPACE_NAME}/workloads\"\
+        \ \\\n  -H \"Host: ${API_HOST}\" \\\n  -H \"Content-Type: application/json\"\
+        \ \\\n  -H \"Authorization: Bearer ${ACCESS_TOKEN}\" \\\n  -d @\"${WORKLOAD_JSON}\"\
+        )\n\nHTTP_CODE=$(echo \"${RESPONSE}\" | tail -1)\nBODY=$(echo \"${RESPONSE}\"\
+        \ | sed '$d')\n\nif [ \"${HTTP_CODE}\" -ge 200 ] && [ \"${HTTP_CODE}\" -lt\
+        \ 300 ]; then\n  echo \">> Workload created successfully (HTTP ${HTTP_CODE}):\
+        \ ${BODY}\"\nelif [ \"${HTTP_CODE}\" -eq 409 ]; then\n  if [ \"${WORKLOAD_FROM_SOURCE}\"\
+        \ = \"true\" ]; then\n    echo \">> Workload already exists, updating via\
+        \ PUT (full replace - source-defined)\"\n    RESPONSE=$(curl -s -w \"\\n%{http_code}\"\
+        \ \\\n      -X PUT \"${API_URL}/api/v1/namespaces/${NAMESPACE_NAME}/workloads/${WORKLOAD_NAME}\"\
+        \ \\\n      -H \"Host: ${API_HOST}\" \\\n      -H \"Content-Type: application/json\"\
+        \ \\\n      -H \"Authorization: Bearer ${ACCESS_TOKEN}\" \\\n      -d @\"\
+        ${WORKLOAD_JSON}\")\n  else\n    echo \">> Workload already exists, updating\
+        \ only container image (auto-generated)\"\n    GET_RESPONSE=$(curl -s -w \"\
+        \\n%{http_code}\" \\\n      -X GET \"${API_URL}/api/v1/namespaces/${NAMESPACE_NAME}/workloads/${WORKLOAD_NAME}\"\
+        \ \\\n      -H \"Host: ${API_HOST}\" \\\n      -H \"Authorization: Bearer\
+        \ ${ACCESS_TOKEN}\")\n\n    GET_HTTP_CODE=$(echo \"${GET_RESPONSE}\" | tail\
+        \ -1)\n    GET_BODY=$(echo \"${GET_RESPONSE}\" | sed '$d')\n\n    if [ \"\
+        ${GET_HTTP_CODE}\" -lt 200 ] || [ \"${GET_HTTP_CODE}\" -ge 300 ]; then\n \
+        \     echo \">> Failed to get existing workload (HTTP ${GET_HTTP_CODE}): ${GET_BODY}\"\
+        \n      exit 1\n    fi\n\n    echo \"${GET_BODY}\" > \"${WORK_DIR}/workload-existing.json\"\
+        \n    NEW_IMAGE=$(jq -r '.spec.container.image' \"${WORKLOAD_JSON}\")\n  \
+        \  NEW_SOURCE=$(jq -c '.spec.source // null' \"${WORKLOAD_JSON}\")\n\n   \
+        \ # spec.source must move with spec.container.image. Updating the image\n\
+        \    # alone would leave the previous build's commit attached to the new\n\
+        \    # one, which silently reports a wrong Lead Time for Changes; dropping\n\
+        \    # it when this build has no provenance reports no lead time instead.\n\
+        \    echo \">> Updating container image to: ${NEW_IMAGE}\"\n    jq --arg img\
+        \ \"${NEW_IMAGE}\" --argjson src \"${NEW_SOURCE}\" \\\n      '.spec.container.image\
+        \ = $img | if $src == null then del(.spec.source) else .spec.source = $src\
+        \ end' \\\n      \"${WORK_DIR}/workload-existing.json\" \\\n      > \"${WORK_DIR}/workload-merged.json\"\
+        \n\n    RESPONSE=$(curl -s -w \"\\n%{http_code}\" \\\n      -X PUT \"${API_URL}/api/v1/namespaces/${NAMESPACE_NAME}/workloads/${WORKLOAD_NAME}\"\
+        \ \\\n      -H \"Host: ${API_HOST}\" \\\n      -H \"Content-Type: application/json\"\
+        \ \\\n      -H \"Authorization: Bearer ${ACCESS_TOKEN}\" \\\n      -d @\"\
+        ${WORK_DIR}/workload-merged.json\")\n  fi\n\n  HTTP_CODE=$(echo \"${RESPONSE}\"\
+        \ | tail -1)\n  BODY=$(echo \"${RESPONSE}\" | sed '$d')\n\n  if [ \"${HTTP_CODE}\"\
+        \ -ge 200 ] && [ \"${HTTP_CODE}\" -lt 300 ]; then\n    echo \">> Workload\
+        \ updated successfully (HTTP ${HTTP_CODE}): ${BODY}\"\n  else\n    echo \"\
+        >> Failed to update workload (HTTP ${HTTP_CODE}): ${BODY}\"\n    exit 1\n\
+        \  fi\nelse\n  echo \">> Failed to create workload (HTTP ${HTTP_CODE}): ${BODY}\"\
+        \n  exit 1\nfi\n\n# --- Step 5: Annotate the WorkflowRun with the workload\
+        \ CR ---\necho \">> Getting WorkflowRun ${RUN_NAME}\"\nWF_RUN_RESPONSE=$(curl\
+        \ -s -w \"\\n%{http_code}\" \\\n  -X GET \"${API_URL}/api/v1/namespaces/${NAMESPACE_NAME}/workflowruns/${RUN_NAME}\"\
+        \ \\\n  -H \"Host: ${API_HOST}\" \\\n  -H \"Authorization: Bearer ${ACCESS_TOKEN}\"\
+        )\n\nWF_RUN_HTTP_CODE=$(echo \"${WF_RUN_RESPONSE}\" | tail -1)\nWF_RUN_BODY=$(echo\
+        \ \"${WF_RUN_RESPONSE}\" | sed '$d')\n\nif [ \"${WF_RUN_HTTP_CODE}\" -lt 200\
+        \ ] || [ \"${WF_RUN_HTTP_CODE}\" -ge 300 ]; then\n  echo \">> Failed to get\
+        \ WorkflowRun (HTTP ${WF_RUN_HTTP_CODE}): ${WF_RUN_BODY}\"\n  exit 1\nfi\n\
+        \necho \"${WF_RUN_BODY}\" > \"${WORK_DIR}/workflowrun-get.json\"\n\nif [ \"\
+        ${WORKLOAD_FROM_SOURCE}\" = \"true\" ]; then\n  jq --rawfile wl \"${WORKLOAD_JSON}\"\
+        \ \\\n    '.metadata.annotations[\"openchoreo.dev/workload\"] = ($wl | rtrimstr(\"\
+        \\n\")) | .metadata.annotations[\"openchoreo.dev/workload-from-source\"] =\
+        \ \"true\"' \\\n    \"${WORK_DIR}/workflowrun-get.json\" \\\n    > \"${WORK_DIR}/workflowrun-updated.json\"\
+        \nelse\n  jq --rawfile wl \"${WORKLOAD_JSON}\" \\\n    '.metadata.annotations[\"\
+        openchoreo.dev/workload\"] = ($wl | rtrimstr(\"\\n\")) | .metadata.annotations[\"\
+        openchoreo.dev/workload-from-source\"] = \"false\"' \\\n    \"${WORK_DIR}/workflowrun-get.json\"\
+        \ \\\n    > \"${WORK_DIR}/workflowrun-updated.json\"\nfi\n\necho \">> Updating\
+        \ WorkflowRun with workload annotation\"\nUPDATE_RESPONSE=$(curl -s -w \"\\\
+        n%{http_code}\" \\\n  -X PUT \"${API_URL}/api/v1/namespaces/${NAMESPACE_NAME}/workflowruns/${RUN_NAME}\"\
+        \ \\\n  -H \"Host: ${API_HOST}\" \\\n  -H \"Content-Type: application/json\"\
+        \ \\\n  -H \"Authorization: Bearer ${ACCESS_TOKEN}\" \\\n  -d @\"${WORK_DIR}/workflowrun-updated.json\"\
+        )\n\nUPDATE_HTTP_CODE=$(echo \"${UPDATE_RESPONSE}\" | tail -1)\nUPDATE_BODY=$(echo\
+        \ \"${UPDATE_RESPONSE}\" | sed '$d')\n\nif [ \"${UPDATE_HTTP_CODE}\" -ge 200\
+        \ ] && [ \"${UPDATE_HTTP_CODE}\" -lt 300 ]; then\n  echo \">> WorkflowRun\
+        \ annotated successfully (HTTP ${UPDATE_HTTP_CODE})\"\nelse\n  echo \">> Failed\
+        \ to update WorkflowRun (HTTP ${UPDATE_HTTP_CODE}): ${UPDATE_BODY}\"\n  exit\
+        \ 1\nfi"
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        capabilities:
+          drop:
+          - ALL
+      volumeMounts:
+      - name: workspace
+        mountPath: /mnt/vol
+      - name: tools
+        mountPath: /tools
+        readOnly: true

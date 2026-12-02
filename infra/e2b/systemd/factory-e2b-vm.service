@@ -1,0 +1,16 @@
+[Unit]
+Description=Software Factory E2B Embed KVM guest
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/podman run --rm --name factory-e2b-vm --pull=never --userns=keep-id --network=host --device=/dev/kvm --cap-drop=ALL --security-opt label=disable --security-opt no-new-privileges --volume %h/.local/share/software-factory/e2b-embed/vm:/vm --workdir /vm localhost/factory-e2b-kvm:fedora43 qemu-system-x86_64 -machine q35,accel=kvm -cpu host,svm=on,kvm-asyncpf=off,kvm-asyncpf-int=off,kvm-asyncpf-vmexit=off -m 8192 -smp 6 -drive file=/vm/root.qcow2,if=virtio,format=qcow2,cache=none,discard=unmap -drive file=/vm/cloud-init.iso,media=cdrom,readonly=on -netdev user,id=net0,hostfwd=tcp:127.0.0.1:12222-:22,hostfwd=tcp:127.0.0.1:13000-:3000,hostfwd=tcp:127.0.0.1:13001-:3001,hostfwd=tcp:127.0.0.1:13002-:3002 -device virtio-net-pci,netdev=net0 -display none -serial file:/vm/serial.log -monitor none
+ExecStop=-/usr/bin/ssh -F %h/.local/share/software-factory/e2b-embed/vm/ssh_config e2b-vm sudo poweroff
+ExecStop=-/usr/bin/timeout 18 /usr/bin/podman wait factory-e2b-vm
+ExecStop=-/usr/bin/podman stop --ignore --time 12 factory-e2b-vm
+ExecStopPost=-/usr/bin/podman container rm --ignore factory-e2b-vm
+TimeoutStopSec=44
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,143 @@
+# Workloads (container + endpoints + dependencies) for the git-built Snip system.
+# Builds (dockerfile-builder, appPath=/project-url-shortener without workload.yaml) only swap
+# spec.container.image here, so this wiring survives every rebuild.
+# Graph: snip-web -> snip-api, snip-analytics ; snip-api/snip-analytics -> snip-db (Postgres), snip-cache (Valkey)
+apiVersion: openchoreo.dev/v1alpha1
+kind: Workload
+metadata:
+  name: snip-api-workload
+  namespace: default
+spec:
+  owner:
+    projectName: ai-pdlc-showcase
+    componentName: snip-api
+  container:
+    image: host.k3d.internal:10082/default-ai-pdlc-showcase-snip-api:v1-0b8ae2b1
+    env:
+    - key: PORT
+      value: '8080'
+    - key: OTEL_ENABLED
+      value: 'true'
+    - key: OTEL_EXPORTER_ENDPOINT
+      value: http://opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4318
+  endpoints:
+    api:
+      type: HTTP
+      port: 8080
+      displayName: Snip REST API
+      visibility:
+      - project
+      - namespace
+  dependencies:
+    resources:
+    - ref: snip-db
+      envBindings:
+        url: POSTGRES_DSN
+    - ref: snip-cache
+      envBindings:
+        host: REDIS_HOST
+        port: REDIS_PORT
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Workload
+metadata:
+  name: snip-analytics-workload
+  namespace: default
+spec:
+  owner:
+    projectName: ai-pdlc-showcase
+    componentName: snip-analytics
+  container:
+    image: host.k3d.internal:10082/default-ai-pdlc-showcase-snip-analytics:v1-0b8ae2b1
+    env:
+    - key: PORT
+      value: '8081'
+    - key: OTEL_ENABLED
+      value: 'true'
+    - key: OTEL_EXPORTER_ENDPOINT
+      value: http://opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4318
+  endpoints:
+    analytics-api:
+      type: HTTP
+      port: 8081
+      displayName: Snip Analytics API
+      visibility:
+      - project
+      - namespace
+  dependencies:
+    resources:
+    - ref: snip-db
+      envBindings:
+        url: POSTGRES_DSN
+    - ref: snip-cache
+      envBindings:
+        host: REDIS_HOST
+        port: REDIS_PORT
+    - ref: snip-events
+      envBindings:
+        url: NATS_URL
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Workload
+metadata:
+  name: snip-web-workload
+  namespace: default
+spec:
+  owner:
+    projectName: ai-pdlc-showcase
+    componentName: snip-web
+  container:
+    image: host.k3d.internal:10082/default-ai-pdlc-showcase-snip-web:v1-0b8ae2b1
+    env:
+    - key: PORT
+      value: '3000'
+    - key: OTEL_ENABLED
+      value: 'true'
+    - key: OTEL_EXPORTER_ENDPOINT
+      value: http://opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4318
+  endpoints:
+    webapp:
+      type: HTTP
+      port: 3000
+      displayName: Snip Web UI
+      visibility:
+      - external
+  dependencies:
+    endpoints:
+    - component: snip-api
+      name: api
+      visibility: project
+      envBindings:
+        address: API_SERVICE_URL
+    - component: snip-analytics
+      name: analytics-api
+      visibility: project
+      envBindings:
+        address: ANALYTICS_SERVICE_URL
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Workload
+metadata:
+  name: greeter-workload
+  namespace: default
+spec:
+  container:
+    image: host.k3d.internal:10082/default-ai-pdlc-showcase-greeter:v1-0b8ae2b1
+  endpoints:
+    greeter-api:
+      port: 9090
+      schema:
+        content: "openapi: \"3.0.0\"\ninfo:\n  title: Greeting Service\n  version: 1.0.0\npaths:\n  /greeter/greet:\n    get:\n      summary: Greet a person\n      description: Greet a person by name\n\
+          \      tags:\n        - greeting\n      parameters:\n        - name: name\n          in: query\n          description: Name of the person to greet\n          required: false\n          schema:\n\
+          \            type: string\n      responses:\n        '200':\n          description: Successful response\n          content:\n            text/plain:\n              schema:\n                type:\
+          \ string\n      deprecated: false\n      security: []\n  /greeter/version:\n    get:\n      summary: Get the service version\n      description: Version of the running build, such as v1.0\n  \
+          \    tags:\n        - greeting\n      responses:\n        '200':\n          description: Successful response\n          content:\n            text/plain:\n              schema:\n             \
+          \   type: string\n      deprecated: false\n      security: []\n"
+        type: openapi
+      type: HTTP
+      visibility:
+      - external
+      displayName: Greeter API
+  owner:
+    projectName: ai-pdlc-showcase
+    componentName: greeter

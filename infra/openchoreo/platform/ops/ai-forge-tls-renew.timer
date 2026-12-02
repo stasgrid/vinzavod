@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily AI Forge certificate renewal check
+
+[Timer]
+OnCalendar=*-*-* 02:45:00
+Persistent=true
+RandomizedDelaySec=10m
+AccuracySec=1m
+Unit=ai-forge-tls-renew.service
+
+[Install]
+WantedBy=timers.target

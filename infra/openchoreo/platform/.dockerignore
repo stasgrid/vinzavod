@@ -1,0 +1,9 @@
+.git
+.superpowers
+generated
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/tests
+private
+*.log

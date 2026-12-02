@@ -1,0 +1,8 @@
+.env
+*.qcow2
+*.img
+*.iso
+*.log
+vm/vm-ops*
+vm/user-data
+vm/known_hosts

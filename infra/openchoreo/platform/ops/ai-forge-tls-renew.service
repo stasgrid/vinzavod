@@ -1,0 +1,14 @@
+# Render with: python -m deploy.healthcheck install-systemd
+[Unit]
+Description=AI Forge private TLS expiry check, renewal and edge reload
+
+[Service]
+Type=oneshot
+WorkingDirectory=@@ROOT@@
+ExecStart=@@RENEW@@
+UMask=0077
+TimeoutStartSec=300
+TimeoutStopSec=15
+NoNewPrivileges=true
+StandardOutput=append:@@LOGS@@/tls-renew.log
+StandardError=append:@@LOGS@@/tls-renew.log

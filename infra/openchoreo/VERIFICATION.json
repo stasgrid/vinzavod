@@ -1,0 +1,17 @@
+{
+  "verified_at": "2026-11-15T11:59:23.161988+00:00",
+  "version": "1.3.3",
+  "ready_controllers": 45,
+  "bound_persistent_volumes": 11,
+  "ports_restricted_to_loopback_and_docker_gateway": true,
+  "lan_ports_closed": true,
+  "private_files_permissions_checked": true,
+  "admin_oauth_flow": "passed",
+  "default_admin_password": "rejected",
+  "opensearch_default_password": "rejected",
+  "source_build_and_deploy": "passed",
+  "openbao_persistence_restart": "passed",
+  "openbao_network_policy_isolation": "passed",
+  "logs_and_kubernetes_events_ingestion": "passed",
+  "openbao_after_restart": "manual unseal required; see OPERATIONS.md"
+}

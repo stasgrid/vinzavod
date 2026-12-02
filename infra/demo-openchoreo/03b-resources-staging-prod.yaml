@@ -1,0 +1,100 @@
+# OPTIONAL (needs max-pods > 110): NATS in dev + Postgres/Valkey/NATS in staging & production.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-db-staging
+  namespace: default
+spec:
+  environment: staging
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-db
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 192Mi
+    adminEnabled: false
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-db-production
+  namespace: default
+spec:
+  environment: production
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-db
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 192Mi
+    adminEnabled: false
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-cache-staging
+  namespace: default
+spec:
+  environment: staging
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-cache
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 64Mi
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-cache-production
+  namespace: default
+spec:
+  environment: production
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-cache
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 64Mi
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-events-development
+  namespace: default
+spec:
+  environment: development
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-events
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 48Mi
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-events-staging
+  namespace: default
+spec:
+  environment: staging
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-events
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 48Mi
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: snip-events-production
+  namespace: default
+spec:
+  environment: production
+  owner:
+    projectName: ai-pdlc-showcase
+    resourceName: snip-events
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    memory: 48Mi
