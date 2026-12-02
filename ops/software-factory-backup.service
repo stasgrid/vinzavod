@@ -1,0 +1,7 @@
+[Unit]
+Description=Software Factory data backup (verified by a restore)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/software-factory/ops/backup.sh
+ExecStartPost=/usr/bin/bash %h/software-factory/ops/backup-verify.sh

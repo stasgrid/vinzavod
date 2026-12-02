@@ -1,0 +1,1 @@
+Build a tiny task tracker web app. GET /health returns HTTP 200 with JSON {"status":"ok"}. GET / serves an HTML page titled Factory Tasks showing two initial tasks: Test the factory and Ship the service. GET /api/tasks returns those tasks as JSON. Use Python standard library HTTPServer bound to 0.0.0.0:8080 and embed HTML in app.py. No persistence needed.

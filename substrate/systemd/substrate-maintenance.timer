@@ -1,0 +1,10 @@
+[Unit]
+Description=Recover Agent Substrate networking every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+Unit=substrate-maintenance.service
+
+[Install]
+WantedBy=timers.target

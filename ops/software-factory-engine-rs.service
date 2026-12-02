@@ -1,0 +1,13 @@
+[Unit]
+Description=Software Factory engine (Rust): change-factory API
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/software-factory
+ExecStart=%h/.local/libexec/software-factory/factory-engine -listen 127.0.0.1:8793 -data %h/software-factory/data/changes -tasks %h/software-factory/data -software-factory http://127.0.0.1:8792
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

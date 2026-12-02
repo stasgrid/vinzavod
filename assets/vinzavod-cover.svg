@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="248" viewBox="0 0 1080 248" role="img" aria-labelledby="title desc">
+  <title id="title">Винзавод</title>
+  <desc id="desc">Центр автоматизации процессов. Справа показан маршрут обращения между этапами.</desc>
+  <rect width="1080" height="248" rx="18" fill="#10231b"/>
+  <g transform="translate(48 38) scale(1.7)">
+    <path fill="#26d07c" d="M9 1h6v3h-1v6.2c3.1 1.3 5 4.1 5 7.6V31H5V17.8c0-3.5 1.9-6.3 5-7.6V4H9z"/>
+    <path fill="#10231b" d="M7.5 18h9v8h-9z"/>
+    <path fill="#26d07c" d="M9 20h6v1.5H9zm0 3h4.5v1.5H9z"/>
+  </g>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="50" y="160" fill="#f3f9f4" font-size="66" font-weight="700">Винзавод</text>
+    <text x="54" y="204" fill="#b9d1c2" font-size="25">Центр автоматизации процессов</text>
+  </g>
+  <g stroke="#458769" stroke-width="4" fill="none">
+    <path d="M632 124h83c45 0 30-58 78-58h111c46 0 38 58 76 58h100M715 124c45 0 30 58 78 58h111c46 0 38-58 76-58"/>
+  </g>
+  <g fill="#26d07c">
+    <circle cx="632" cy="124" r="8"/><circle cx="800" cy="66" r="9"/><circle cx="900" cy="66" r="9"/><circle cx="990" cy="124" r="10"/>
+  </g>
+  <g fill="#10231b" stroke="#87c7a6" stroke-width="3">
+    <circle cx="800" cy="182" r="8"/><circle cx="900" cy="182" r="8"/>
+  </g>
+</svg>

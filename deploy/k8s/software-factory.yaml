@@ -1,0 +1,218 @@
+# The center in a cluster: the portal and the engine share a Pod; the engine
+# listens on loopback only and trusts the portal's user header there. One
+# replica: the state is files on one volume (single writer).
+# Fill in: the image, the host, the OIDC values and the administrators.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: software-factory
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: software-factory
+  namespace: software-factory
+data:
+  # E-mails of the center's administrators (comma-separated).
+  FACTORY_ADMINS: "admin@example.com"
+  # Days to keep workflow executions.
+  FACTORY_EXECUTIONS_DAYS: "90"
+  # Networks workflows may not reach: nodes, pods, services of the cluster.
+  FACTORY_EGRESS_DENY: "10.96.0.0/12, 10.244.0.0/16"
+  # OIDC sign-in of the portal (the client secret comes as a file).
+  FACTORY_OIDC_ISSUER: "https://id.example.com"
+  FACTORY_OIDC_CLIENT_ID: "software-factory"
+  FACTORY_OIDC_REDIRECT_URL: "https://factory.example.com/auth/callback"
+  FACTORY_OIDC_CLIENT_SECRET_FILE: "/etc/factory/oidc/client-secret"
+---
+# Created by the operator, never committed:
+#   kubectl -n software-factory create secret generic software-factory-oidc --from-file=client-secret=./oidc-client-secret
+#   kubectl -n software-factory create secret generic software-factory-secrets --from-file=secrets.env
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: software-factory-data
+  namespace: software-factory
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: software-factory
+  namespace: software-factory
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: software-factory
+  template:
+    metadata:
+      labels:
+        app: software-factory
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: portal
+          image: registry.example.com/software-factory:CHANGE-ME
+          args: ["factory-web", "-listen", "0.0.0.0:8787",
+                 "-backend", "http://127.0.0.1:8793",
+                 "-changes-backend", "http://127.0.0.1:8793",
+                 "-reads-backend", "http://127.0.0.1:8793"]
+          envFrom:
+            - configMapRef:
+                name: software-factory
+          ports:
+            - name: http
+              containerPort: 8787
+          # Over loopback: the portal answers only loopback and its public host.
+          readinessProbe:
+            exec: { command: ["curl", "-sf", "http://127.0.0.1:8787/healthz"] }
+          livenessProbe:
+            exec: { command: ["curl", "-sf", "http://127.0.0.1:8787/healthz"] }
+            periodSeconds: 20
+          volumeMounts:
+            - name: oidc
+              mountPath: /etc/factory/oidc
+              readOnly: true
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+        - name: engine
+          image: registry.example.com/software-factory:CHANGE-ME
+          args: ["factory-engine", "-listen", "127.0.0.1:8793", "-data", "/data/changes", "-tasks", "/data"]
+          envFrom:
+            - configMapRef:
+                name: software-factory
+          env:
+            # The model CLI (Codex) and its config are mounted by the operator;
+            # without it the change factory and the designer say so and the
+            # rest of the center works.
+            - name: FACTORY_CODEX_BIN
+              value: /opt/codex/codex
+            - name: HOME
+              value: /home/factory
+            # A mounted directory (not subPath), so a changed secret arrives without a restart.
+            - name: FACTORY_SECRETS_FILE
+              value: /etc/factory/secrets/secrets.env
+          readinessProbe:
+            exec: { command: ["curl", "-sf", "http://127.0.0.1:8793/healthz"] }
+          livenessProbe:
+            exec: { command: ["curl", "-sf", "http://127.0.0.1:8793/healthz"] }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: secrets
+              mountPath: /etc/factory/secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/factory
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: software-factory-data
+        # 0440 under fsGroup: readable by the container's group, never by others.
+        - name: secrets
+          secret:
+            secretName: software-factory-secrets
+            defaultMode: 0440
+        - name: oidc
+          secret:
+            secretName: software-factory-oidc
+            defaultMode: 0440
+        - name: tmp
+          emptyDir: {}
+        - name: home
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: software-factory
+  namespace: software-factory
+spec:
+  selector:
+    app: software-factory
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: software-factory
+  namespace: software-factory
+spec:
+  tls:
+    - hosts: ["factory.example.com"]
+      secretName: software-factory-tls
+  rules:
+    - host: factory.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: software-factory
+                port: { name: http }
+---
+# Inbound only from the ingress controller; outbound DNS and the internal
+# systems, never cloud metadata (the engine's egress policy also refuses it).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: software-factory
+  namespace: software-factory
+spec:
+  podSelector:
+    matchLabels:
+      app: software-factory
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - port: 8787
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: ["169.254.0.0/16"]

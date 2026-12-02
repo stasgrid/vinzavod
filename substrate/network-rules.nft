@@ -1,0 +1,3 @@
+insert rule inet mullvad forward iifname "br-28f6480beb97" oifname "br-28f6480beb97" ip saddr 172.19.0.0/16 ip daddr 172.19.0.0/16 accept comment "substrate-demo-internal"
+insert rule inet mullvad input iifname "br-28f6480beb97" ip saddr 172.19.0.0/16 ip daddr 172.19.0.1 udp dport 53 accept comment "substrate-demo-dns-udp"
+insert rule inet mullvad input iifname "br-28f6480beb97" ip saddr 172.19.0.0/16 ip daddr 172.19.0.1 tcp dport 53 accept comment "substrate-demo-dns-tcp"

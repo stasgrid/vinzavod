@@ -1,0 +1,7 @@
+{
+ "path": "/api/tasks/short",
+ "status": 404,
+ "content_type": "application/json",
+ "content_disposition": null,
+ "body_base64": "eyJkZXRhaWwiOiLQl9Cw0LTQsNGH0LAg0L3QtSDQvdCw0LnQtNC10L3QsCJ9"
+}

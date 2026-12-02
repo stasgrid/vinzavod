@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f5">
+  <title>Винзавод — создание и запуск приложений</title>
+  <link rel="stylesheet" href="/static/styles.css?v=40">
+  <script src="/static/app.js?v=39" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <header class="topbar">
+    <div class="header-content">
+      <a class="brand" href="/" aria-label="Винзавод, главная">
+        <img class="brand-logo" src="/static/vinzavod-logo.svg" width="18" height="24" alt="">
+        <span class="brand-name">Винзавод</span>
+      </a>
+      <div class="top-status">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="connection" role="status">Проверяем доступ</span>
+        <button id="refresh" class="icon-button" type="button" aria-label="Обновить данные">↻</button>
+      </div>
+    </div>
+  </header>
+  <aside class="workspace-nav">
+    <nav class="navigation" aria-label="Разделы кабинета">
+      <button class="nav-item active" type="button" data-view="overview" aria-current="page">Контрольный центр</button>
+      <button class="nav-item" type="button" data-view="tasks">Задачи</button>
+      <button class="nav-item" type="button" data-view="repositories">Репозитории</button>
+      <button class="nav-item" type="button" data-view="services">Настройки</button>
+      <button class="nav-item" type="button" data-view="guide">Как работает</button>
+      <a class="nav-item" href="/changes">Изменения автоматизации</a>
+      <a class="nav-item" href="/process">Process mining</a>
+      <a class="nav-item" href="/automations">Автоматизации</a>
+    </nav>
+  </aside>
+  <main id="main" tabindex="-1">
+    <div id="global-error" class="alert" role="alert" hidden></div>
+    <section class="page-heading" id="section-heading" hidden>
+      <h1 id="settings-heading">Настройки</h1>
+    </section>
+    <div id="workspace-heading" class="workspace-heading">
+      <h1 id="workspace-title">Контрольный центр</h1>
+      <button id="start-project" class="button primary" type="button" aria-expanded="false" aria-controls="create-panel">
+        <span class="create-icon" aria-hidden="true">+</span><span id="create-trigger-label">Новая задача</span>
+      </button>
+    </div>
+    <section class="create-panel" id="create-panel" aria-labelledby="create-heading" hidden>
+      <div class="create-heading">
+        <h2 id="create-heading">Новая задача</h2>
+        <p>Опишите приложение. Команду можно запустить на следующем экране.</p>
+        <button id="fill-example" class="button outline" type="button">Вставить пример</button>
+      </div>
+      <form id="create-form" class="prompt-card">
+        <div class="task-templates" role="group" aria-label="Шаблоны задач">
+          <span>Шаблоны</span>
+          <button type="button" class="button outline" data-template="zakupki">Заявки на закупку</button>
+          <button type="button" class="button outline" data-template="oncall">График дежурств</button>
+        </div>
+        <label for="title">Название</label>
+        <input id="title" name="title" maxlength="160" required placeholder="Например, Заявки на изменения" autocomplete="off">
+        <label for="prompt">Что приложение должно делать?</label>
+        <textarea id="prompt" name="prompt" required minlength="10" maxlength="12000" placeholder="Например, принимать заявки, показывать их статус и выделять срочные"></textarea>
+        <details id="repository-options" class="repository-options">
+          <summary>Дополнительные настройки</summary>
+          <div class="address-field">
+            <label for="slug">Имя в адресе</label>
+            <input id="slug" name="slug" pattern="[a-z][a-z0-9\-]{1,35}" minlength="2" maxlength="36" placeholder="Заполним автоматически" autocomplete="off" title="Строчные латинские буквы, цифры и дефисы">
+          </div>
+          <div class="form-fields">
+            <div>
+              <label for="repository-name">Репозиторий stasgrid</label>
+              <select id="repository-name"><option value="">Выберите репозиторий</option></select>
+            </div>
+            <div>
+              <label for="repository-branch">Исходная ветка</label>
+              <select id="repository-branch" disabled><option value="">Сначала выберите репозиторий</option></select>
+            </div>
+          </div>
+          <p id="repository-hint" class="subtle" aria-live="polite">Фабрика создаст локальную ветку от выбранного коммита.</p>
+          <button id="retry-repository-list" class="button outline" type="button" hidden>Повторить загрузку</button>
+        </details>
+        <div class="form-actions">
+          <button class="button primary" id="create-button" type="submit">Создать задачу</button>
+        </div>
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+      </form>
+    </section>
+    <div id="overview-content">
+      <section class="gc-hero" aria-labelledby="hero-heading">
+        <div class="gc-hero-copy">
+          <p class="gc-hero-kicker">Винзавод</p>
+          <h2 id="hero-heading">Разработка и выпуск<br><span>приложений агентами</span></h2>
+          <p class="gc-hero-lead">Агенты пишут код и проверяют его в песочницах E2B. DevOps-агент выпускает релиз в среды OpenChoreo.</p>
+        </div>
+        <ol class="workflow-steps gc-steps" aria-label="От задачи до приложения">
+          <li><span class="workflow-number" aria-hidden="true">01</span><div><strong>Задача</strong><span>Текст на русском</span></div></li>
+          <li><span class="workflow-number" aria-hidden="true">02</span><div><strong>AI-команда</strong><span>Архитектор, сервер, интерфейс, ревьюер</span></div></li>
+          <li><span class="workflow-number" aria-hidden="true">03</span><div><strong>Песочницы E2B</strong><span>Запуск и исправление ошибок</span></div></li>
+          <li><span class="workflow-number" aria-hidden="true">04</span><div><strong>DevOps-агент</strong><span>Разработка, стенд, рабочая среда</span></div></li>
+        </ol>
+      </section>
+      <section id="overview-systems" class="systems" aria-label="Системы"></section>
+      <div id="overview-pdlc"></div>
+      <p id="task-freshness" class="control-freshness overview-freshness" role="status">Загружаем задачи</p>
+      <div class="control-grid">
+        <section id="overview-active" class="console-panel active-panel" aria-labelledby="active-heading">
+          <div class="console-panel-heading">
+            <h2 id="active-heading">Сейчас в работе</h2>
+            <button class="text-button" id="active-tasks-link" type="button" data-task-filter="active" hidden>Все в работе</button>
+          </div>
+          <div id="operator-active"><p class="empty">Загружаем задачи…</p></div>
+        </section>
+        <article id="latest-release" class="latest-release" aria-labelledby="latest-heading">
+          <h3 id="latest-heading">Выпуск приложения</h3>
+          <p>Загружаем выпуски…</p>
+        </article>
+        <section id="overview-next" class="console-panel" aria-labelledby="next-heading">
+          <div class="console-panel-heading"><h2 id="next-heading">Требует внимания</h2><span id="attention-count" class="heading-count" hidden></span></div>
+          <div id="operator-queue"><p class="empty">Загружаем задачи…</p></div>
+        </section>
+      </div>
+      <details id="operations-panel" class="operations-panel">
+        <summary>Состояние фабрики</summary>
+        <div class="operations-content">
+          <section class="control-board" aria-labelledby="pipeline-heading">
+            <div class="control-board-head"><h2 id="pipeline-heading">Задачи по этапам</h2></div>
+            <ol id="pipeline-lanes" class="pipeline-lanes" aria-label="Задачи по этапам"></ol>
+          </section>
+          <div class="console-panel control-health">
+            <section class="readiness" aria-labelledby="readiness-heading">
+              <h2 id="readiness-heading">Готовность фабрики</h2>
+              <ul id="overview-readiness" class="readiness-list"><li>Проверяем состояние…</li></ul>
+            </section>
+            <section class="control-environments" aria-labelledby="environments-heading">
+              <h2 id="environments-heading">Среды выпуска</h2>
+              <ul id="overview-environments" class="environment-list"><li class="empty">Загружаем состояние…</li></ul>
+            </section>
+          </div>
+          <section class="console-panel" aria-labelledby="activity-heading">
+            <div class="console-panel-heading"><h2 id="activity-heading">Журнал событий</h2></div>
+            <div id="operator-activity"><p class="empty">Загружаем события…</p></div>
+          </section>
+        </div>
+      </details>
+    </div>
+    <section id="detail-section" class="section-block" hidden>
+      <p id="task-snapshot-alert" class="alert" role="status" hidden>Состояние задачи устарело. Обновите данные, чтобы продолжить.</p>
+      <p id="task-action-error" class="alert" role="alert" hidden></p>
+      <div id="task-detail"></div>
+    </section>
+    <section id="tasks-section" class="section-block" aria-labelledby="tasks-heading" hidden>
+      <div class="section-title">
+        <h2 id="tasks-heading">Список задач <span id="task-count" class="heading-count">—</span></h2>
+        <div class="list-controls">
+          <label class="sr-only" for="search">Поиск задач</label>
+          <input id="search" type="search" placeholder="Найти задачу">
+          <label class="sr-only" for="filter">Фильтр статуса</label>
+          <select id="filter">
+            <option value="all">Все статусы</option><option value="preparing">Подготовка</option>
+            <option value="generating">Разработка</option><option value="review">На проверке</option>
+            <option value="delivery">Выпуск</option><option value="running">Работают в средах</option>
+            <option value="active">В работе</option><option value="failed">С ошибкой</option>
+          </select>
+          <label class="sr-only" for="environment-filter">Среда выпуска</label>
+          <select id="environment-filter">
+            <option value="all">Все среды</option><option value="development">Разработка</option>
+            <option value="staging">Стенд</option><option value="production">Рабочая среда</option>
+          </select>
+        </div>
+      </div>
+      <div id="task-list" class="task-list" aria-live="polite"><div class="empty">Загружаем задачи…</div></div>
+    </section>
+    <section id="repositories-section" class="section-block" aria-labelledby="repositories-heading" hidden>
+      <div class="workspace-heading">
+        <h1 id="repositories-heading">Репозитории</h1>
+        <button id="refresh-repositories" class="button outline" type="button" aria-label="Обновить репозитории">Обновить</button>
+      </div>
+      <p id="repository-workspace-error" class="alert" role="alert" hidden></p>
+      <div class="repository-workspace">
+        <section class="console-panel repository-branches" aria-labelledby="branches-heading">
+          <div class="repository-toolbar">
+            <div>
+              <label for="workspace-repository">Репозиторий GitHub</label>
+              <select id="workspace-repository" disabled><option value="">Загружаем репозитории…</option></select>
+            </div>
+            <a id="repository-github-link" class="button outline" target="_blank" rel="noopener noreferrer" hidden>Открыть GitHub</a>
+          </div>
+          <div class="console-panel-heading">
+            <h2 id="branches-heading">Ветки</h2>
+            <span id="branch-count" class="subtle" hidden></span>
+          </div>
+          <div id="branch-list" aria-live="polite"><p class="empty">Выберите репозиторий.</p></div>
+        </section>
+        <section class="console-panel branch-panel" aria-labelledby="branch-create-heading">
+          <div class="console-panel-heading">
+            <h2 id="branch-create-heading">Новая ветка</h2>
+            <span id="github-access" class="access-label">Проверяем доступ</span>
+          </div>
+          <form id="create-branch-form" class="branch-form">
+            <details id="branch-access-note" class="branch-access-note" hidden>
+              <summary>Как включить создание веток</summary>
+              <p>Администратору нужен ключ GitHub с правом записи в репозиторий. На сервере фабрики сохраните его в <code>~/.config/software-factory/github-token</code> с правами <code>600</code> и нажмите «Обновить».</p>
+            </details>
+            <fieldset id="branch-fields" disabled>
+              <label for="source-branch">Исходная ветка</label>
+              <select id="source-branch" required><option value="">Выберите исходную ветку</option></select>
+              <p id="source-commit" class="subtle" hidden></p>
+              <label for="new-branch">Имя новой ветки</label>
+              <input id="new-branch" placeholder="feature/oncall-calendar" maxlength="255" autocomplete="off" spellcheck="false" required>
+              <button class="button primary" type="submit">Создать ветку</button>
+            </fieldset>
+            <p id="branch-error" class="form-error" role="alert" hidden></p>
+            <div id="branch-success" class="branch-success" role="status" hidden>
+              <p id="branch-success-text"></p>
+              <a id="branch-success-link" target="_blank" rel="noopener noreferrer">Открыть созданную ветку в GitHub</a>
+            </div>
+          </form>
+        </section>
+      </div>
+    </section>
+    <section id="services-section" class="section-block" aria-labelledby="settings-heading" hidden>
+      <section aria-labelledby="connections-heading">
+        <h2 id="connections-heading">Подключения</h2>
+        <div id="services" class="services-grid"><p>Проверяем состояние…</p></div>
+      </section>
+      <section id="substrate-checks" class="section-block" aria-labelledby="substrate-heading" hidden>
+        <h2 id="substrate-heading">Проверки Agent Substrate</h2>
+        <p class="subtle">Сохранённые результаты задач, которые запускались в Agent Substrate.</p>
+        <div id="substrate-runs" class="checks-list"></div>
+      </section>
+      <section class="section-block" aria-labelledby="environment-settings-heading">
+        <h2 id="environment-settings-heading">Среды OpenChoreo</h2>
+        <div id="service-environments" class="services-grid"><p>Загружаем среды…</p></div>
+      </section>
+    </section>
+    <section id="guide-section" class="section-block factory-guide" aria-labelledby="guide-heading" hidden>
+      <header class="guide-header">
+        <p class="gc-hero-kicker">Винзавод</p>
+        <h1 id="guide-heading">Как работает фабрика</h1>
+        <p>Задачу на русском выполняет команда из пяти ролей. Код пишется и проверяется в песочницах E2B, релиз выпускается через три среды OpenChoreo.</p>
+        <dl class="guide-facts">
+          <div><dt>Роли</dt><dd>5</dd></div>
+          <div><dt>Песочниц E2B на задачу</dt><dd>5</dd></div>
+          <div><dt>Среды OpenChoreo</dt><dd>3</dd></div>
+          <div><dt>Ручных шагов в автопилоте</dt><dd>0</dd></div>
+        </dl>
+      </header>
+      <section aria-labelledby="guide-flow-heading">
+        <h2 id="guide-flow-heading">Этапы</h2>
+        <ol class="guide-flow">
+          <li><span class="guide-step">01</span><span class="guide-actor">Агент · E2B</span><h3>Архитектор</h3><p>Составляет API-контракт: требования, операции, поведение интерфейса.</p></li>
+          <li><span class="guide-step">02</span><span class="guide-actor">Два агента · E2B</span><h3>Сервер и интерфейс</h3><p>По контракту пишут <code>app.py</code> и <code>index.html</code>. Результат каждой роли проверяется в её песочнице.</p></li>
+          <li><span class="guide-step">03</span><span class="guide-actor">Агент · E2B</span><h3>Ревьюер</h3><p>Сверяет оба файла с задачей и контрактом. Замечания возвращаются автору файла.</p></li>
+          <li><span class="guide-step">04</span><span class="guide-actor">E2B</span><h3>Проверка запуска</h3><p>Запускает приложение и проверяет <code>/health</code> и главную страницу. При ошибке сервер исправляет код, ревьюер проверяет его повторно.</p></li>
+          <li><span class="guide-step">05</span><span class="guide-actor">Оператор или DevOps-агент</span><h3>Одобрение и сборка</h3><p>В автопилоте сборку одобряет DevOps-агент, если ревью и запуск прошли успешно. Образ собирается без доступа к сети.</p></li>
+          <li><span class="guide-step">06</span><span class="guide-actor">DevOps-агент · OpenChoreo</span><h3>Выпуск</h3><p>Один ComponentRelease выпускается в разработку, на стенд и в рабочую среду. Перед каждым выпуском агент проверяет предыдущую среду.</p></li>
+        </ol>
+      </section>
+      <section class="guide-faq" aria-labelledby="guide-scope-heading">
+        <h2 id="guide-scope-heading">Репозитории и крупные проекты</h2>
+        <details>
+          <summary>Как фабрика работает с GitHub</summary>
+          <p>В разделе «Репозитории» можно создать ветку в GitHub, если подключён доступ на запись. При создании задачи фабрика фиксирует коммит выбранной ветки. Результат работы агентов доступен на ревью и в скачиваемом патче.</p>
+          <a href="/?view=repositories">Открыть репозитории</a>
+          <a href="/?task=1ccd53da695a">Пример задачи с репозиторием paddle-ocr-inference</a>
+        </details>
+        <details>
+          <summary>Какие проекты можно запускать</summary>
+          <p>Текущий шаблон собирает один Python-сервис с HTML и опциональным PostgreSQL. Для отдельных фронтендов и нескольких сервисов понадобятся профили сборки для каждого модуля и интеграционные тесты репозитория. График можно развивать в этом направлении, добавив роли диспетчера и дежурного и правила эскалации.</p>
+        </details>
+      </section>
+    </section>
+    <footer><span>Винзавод</span><span id="last-update">Ожидаем данные</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

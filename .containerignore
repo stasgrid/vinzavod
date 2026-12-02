@@ -1,0 +1,5 @@
+# Only rust/ and static/ go into the image build.
+*
+!rust
+!static
+rust/target

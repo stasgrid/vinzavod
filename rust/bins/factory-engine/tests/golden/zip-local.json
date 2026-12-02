@@ -1,0 +1,7 @@
+{
+ "path": "/api/tasks/aaaaaaaaaaa1/source.zip",
+ "status": 200,
+ "content_type": "application/zip",
+ "content_disposition": "attachment; filename=\"app-aaaaaaaaaaa1.zip\"",
+ "body_base64": "UEsDBBQAAAAIADOlel1R9jq5GQAAABYAAAAGAAAAYXBwLnB5KyjKzCvRUL8w/2LDhR0XNl3YerFJXZMLAFBLAwQUAAAACAAzpXpddSQEoC4AAAA2AAAACgAAAGluZGV4Lmh0bWyzUUzJTy6pLEhVyCjJzbGzgZBJ+SmVdhemX9hwsf/Cpgu7Luyw0QcL2eiD5bkAUEsBAhQDFAAAAAgAM6V6XVH2OrkZAAAAFgAAAAYAAAAAAAAAAAAAAIABAAAAAGFwcC5weVBLAQIUAxQAAAAIADOlel11JASgLgAAADYAAAAKAAAAAAAAAAAAAACAAT0AAABpbmRleC5odG1sUEsFBgAAAAACAAIAbAAAAJMAAAAAAA=="
+}

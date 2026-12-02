@@ -1,0 +1,3 @@
+# Independent agent environment; core SDK only, no terminal/file-editor package.
+openhands-sdk==1.62.0
+pytest==9.2.0

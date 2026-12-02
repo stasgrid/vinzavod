@@ -1,0 +1,15 @@
+[Unit]
+Description=Restore dedicated Agent Substrate containers and temporary host tuning
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/stanislavgrid/software-factory/substrate
+ExecStart=/home/stanislavgrid/software-factory/substrate/ensure-runtime.sh
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=90
+
+[Install]
+WantedBy=default.target

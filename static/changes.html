@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Изменения автоматизации</title>
+  <style>
+    @font-face { font-family: Manrope; src: url("/static/manrope.ttf") format("truetype"); font-weight: 200 800; }
+    :root {
+      --background: #1b1b1b; --surface: #222222; --paper: #262626; --ink: #f4f4f4; --muted: #a4a4a4;
+      --line: #3a3a3a; --green: #26d07c; --amber: #ffb547; --red: #ff5d6c; --mint: rgba(38,208,124,.10);
+      --amber-soft: rgba(255,181,71,.10); --red-soft: rgba(255,93,108,.10);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--ink); font: 14px/1.5 Manrope, system-ui, sans-serif; }
+    a { color: var(--green); }
+    header { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+    header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    header .back { margin-left: auto; color: var(--muted); text-decoration: none; }
+    header .back:hover { color: var(--ink); }
+    main { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; max-width: 1440px; margin: 0 auto; padding: 24px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 16px; } }
+    section, aside { min-width: 0; }
+    .panel { background: var(--surface); border: 1px solid var(--line); padding: 16px; }
+    .panel + .panel { margin-top: 16px; }
+    h2 { margin: 0 0 12px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    textarea { width: 100%; min-height: 110px; resize: vertical; padding: 10px; background: var(--paper); color: var(--ink);
+      border: 1px solid var(--line); font: inherit; }
+    textarea:focus, button:focus-visible, .item:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+    button { cursor: pointer; font: inherit; }
+    .primary { margin-top: 10px; padding: 9px 16px; border: 0; background: var(--green); color: #0d1a13; font-weight: 700; }
+    .primary:disabled { opacity: .5; cursor: progress; }
+    .hint { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+    .error { color: var(--red); margin: 8px 0 0; }
+    .list { display: flex; flex-direction: column; gap: 6px; }
+    .item { display: block; width: 100%; text-align: left; padding: 10px; background: var(--paper); color: var(--ink);
+      border: 1px solid transparent; }
+    .item:hover { border-color: var(--line); }
+    .item[aria-current="true"] { border-color: var(--green); }
+    .item .text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .badge { display: inline-block; margin-top: 6px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
+    .badge.running { background: var(--paper); color: var(--muted); border: 1px solid var(--line); }
+    .badge.ready { background: var(--mint); color: var(--green); }
+    .badge.needs_agreement { background: var(--amber-soft); color: var(--amber); }
+    .badge.failed { background: var(--red-soft); color: var(--red); }
+    .badge.approved { background: var(--green); color: #0d1a13; }
+    .approve { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+    .approve .primary { margin-top: 0; }
+    .empty { color: var(--muted); }
+    .request { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+    .meta { color: var(--muted); font-size: 12px; }
+    pre.summary { margin: 0; white-space: pre-wrap; font: inherit; font-size: 15px; line-height: 1.7; }
+    .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin-top: 12px; color: var(--muted); }
+    .facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+    details { margin-top: 12px; }
+    summary { cursor: pointer; color: var(--muted); }
+    pre.patch { max-height: 360px; overflow: auto; padding: 12px; background: var(--paper); font-size: 12px; }
+    .finding { border-left: 3px solid var(--amber); padding: 10px 12px; background: var(--paper); }
+    .finding + .finding { margin-top: 10px; }
+    .finding .kind { font-size: 12px; color: var(--amber); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .finding .owner { margin: 4px 0; font-weight: 700; }
+    .finding .proposal { margin-top: 6px; color: var(--muted); }
+    .finding .proposal b { color: var(--ink); font-weight: 600; }
+    .toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+    .toolbar label { color: var(--muted); display: flex; gap: 6px; align-items: center; cursor: pointer; }
+    .stat { color: var(--muted); }
+    .stat b { color: var(--ink); }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) 160px 160px; border: 1px solid var(--line); }
+    .split > div { padding: 8px 10px; border-bottom: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; }
+    .split .head { background: var(--paper); color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .split .changed { background: var(--mint); }
+    .split .changed.after { color: var(--green); font-weight: 700; }
+    .split .ticket small { display: block; color: var(--muted); }
+    @media (max-width: 700px) { .split { grid-template-columns: minmax(0, 1fr) 96px 96px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Изменения автоматизации</h1>
+    <a class="back" href="/">Вернуться в кабинет</a>
+  </header>
+  <main>
+    <aside>
+      <form class="panel" id="change-form">
+        <h2>Новый запрос</h2>
+        <label for="change-text" class="hint" style="display:block;margin:0 0 6px">Что изменить в обработке обращений</label>
+        <textarea id="change-text" name="text" maxlength="4000" required
+          placeholder="Например: запросы на квоту GPU до 8 штук одобрять автоматически"></textarea>
+        <button class="primary" type="submit" id="change-submit">Отправить на фабрику</button>
+        <p class="hint">Фабрика проверит регламенты и конфликты, прогонит изменение на истории тикетов и подготовит PR или отказ с владельцем.</p>
+        <p class="error" id="change-error" hidden></p>
+      </form>
+      <div class="panel">
+        <h2>Запросы</h2>
+        <div class="list" id="change-list"><p class="empty">Пока нет запросов</p></div>
+      </div>
+    </aside>
+    <section id="change-detail">
+      <div class="panel"><p class="empty">Выберите запрос или отправьте новый.</p></div>
+    </section>
+  </main>
+  <script>
+  "use strict";
+  const STATUS = { running: "Выполняется", ready: "Готов PR", needs_agreement: "Требует согласования", failed: "Ошибка", approved: "Принято" };
+  const KIND = { regulation: "Регламент", conflict: "Конфликт с текущей логикой", eval: "Eval" };
+  const form = document.getElementById("change-form");
+  const listBox = document.getElementById("change-list");
+  const detail = document.getElementById("change-detail");
+  const errorBox = document.getElementById("change-error");
+  let selected = new URLSearchParams(location.search).get("id");
+  let onlyChanged = true;
+  let timer = null;
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === "class") node.className = value; else node.setAttribute(key, value);
+    }
+    for (const child of children) node.append(child instanceof Node ? child : document.createTextNode(String(child ?? "")));
+    return node;
+  }
+
+  async function api(path, options) {
+    const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+    if (response.status === 401) { location.href = "/auth/login?next=/changes"; throw new Error("Требуется вход"); }
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.detail || `Ошибка ${response.status}`);
+    return body;
+  }
+
+  function badge(status) { return el("span", { class: `badge ${status}` }, STATUS[status] || status); }
+  function when(seconds) { return new Date(seconds * 1000).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }); }
+
+  async function refreshList() {
+    const items = await api("/api/changes");
+    listBox.replaceChildren(...(items.length ? items.map(item => {
+      const button = el("button", { class: "item", type: "button", "aria-current": String(item.id === selected) },
+        el("span", { class: "text" }, item.text), el("span", { class: "meta" }, " ", when(item.created_at)), el("br"), badge(item.status));
+      button.addEventListener("click", () => select(item.id));
+      return button;
+    }) : [el("p", { class: "empty" }, "Пока нет запросов")]));
+    return items;
+  }
+
+  function findingsPanel(findings) {
+    return el("div", { class: "panel" }, el("h2", {}, "Почему нужно согласование"),
+      ...findings.map(f => el("div", { class: "finding" },
+        el("div", { class: "kind" }, KIND[f.kind] || f.kind),
+        el("div", {}, f.reason),
+        el("div", { class: "owner" }, "С кем обсудить: ", f.owner),
+        el("div", { class: "proposal" }, el("b", {}, "Предложение: "), f.proposal))));
+  }
+
+  function replayPanel(replay, newIntent) {
+    const changed = replay.rows.filter(r => r.before !== r.after);
+    const rows = onlyChanged ? changed : replay.rows;
+    const toggle = el("input", { type: "checkbox" });
+    toggle.checked = onlyChanged;
+    toggle.addEventListener("change", () => { onlyChanged = toggle.checked; render(lastRecord); });
+    const perWeek = String(Math.round(replay.per_week * 10) / 10).replace(".", ",");
+    const grid = el("div", { class: "split", role: "table", "aria-label": "Было и стало по тикетам" },
+      el("div", { class: "head", role: "columnheader" }, "Тикет"),
+      el("div", { class: "head", role: "columnheader" }, "Было"),
+      el("div", { class: "head", role: "columnheader" }, "Станет"));
+    for (const row of rows) {
+      const isChanged = row.before !== row.after;
+      grid.append(
+        el("div", { class: `ticket${isChanged ? " changed" : ""}`, role: "cell" }, row.ticket.text, el("small", {}, `${row.ticket.id} · ${row.ticket.date}`)),
+        el("div", { class: isChanged ? "changed" : "", role: "cell" }, row.before || "без интента"),
+        el("div", { class: isChanged ? "changed after" : "", role: "cell" }, row.after || "без интента"));
+    }
+    return el("div", { class: "panel" }, el("h2", {}, "Прогон на истории тикетов"),
+      el("div", { class: "toolbar" },
+        el("span", { class: "stat" }, "Изменится: ", el("b", {}, `${changed.length} из ${replay.rows.length}`)),
+        el("span", { class: "stat" }, "В неделю: ", el("b", {}, perWeek)),
+        newIntent ? el("span", { class: "stat" }, "Новый интент: ", el("b", {}, newIntent)) : "",
+        el("label", {}, toggle, "Только изменённые")),
+      rows.length ? grid : el("p", { class: "empty" }, "Ни один тикет не меняет маршрут."));
+  }
+
+  let lastRecord = null;
+  function render(record) {
+    lastRecord = record;
+    const head = el("div", { class: "panel" }, el("p", { class: "request" }, record.text),
+      el("span", { class: "meta" }, when(record.created_at), " "), badge(record.status));
+    const parts = [head];
+    const outcome = record.outcome;
+    if (record.status === "running") {
+      head.append(el("p", { class: "hint" }, "Фабрика разбирает запрос, проверяет регламенты и прогоняет историю. Обычно это несколько минут."));
+    } else if (record.status === "failed") {
+      head.append(el("p", { class: "error" }, record.error || "Неизвестная ошибка"));
+    } else if (outcome && outcome.kind === "ready") {
+      const facts = el("dl", { class: "facts" },
+        el("dt", {}, "Ветка"), el("dd", {}, outcome.branch),
+        el("dt", {}, "Коммит"), el("dd", {}, outcome.commit.slice(0, 12)),
+        el("dt", {}, "Eval"), el("dd", {}, `${outcome.eval.passed} из ${outcome.eval.cases.length}, ${outcome.eval.file}`));
+      const patch = el("details", {}, el("summary", {}, "Изменения в правилах (patch)"), el("pre", { class: "patch" }, outcome.patch));
+      const decision = el("div", { class: "approve" });
+      if (record.status === "approved") {
+        decision.append(el("span", { class: "stat" }, "Принято командой фабрики ", when(record.approved_at), ": ветка слита в правила."));
+      } else {
+        const button = el("button", { class: "primary", type: "button" }, "Принять изменение");
+        const problem = el("span", { class: "error" });
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await api(`/api/changes/${encodeURIComponent(record.id)}/approve`, { method: "POST" });
+            await select(record.id);
+          } catch (error) {
+            problem.textContent = error.message;
+            button.disabled = false;
+          }
+        });
+        decision.append(button, el("span", { class: "hint" }, "Ветка будет слита в основную ветку репозитория правил."), problem);
+      }
+      parts.push(el("div", { class: "panel" }, el("h2", {}, "Саммари для команды фабрики"), el("pre", { class: "summary" }, outcome.summary), facts, patch, decision));
+      parts.push(replayPanel(outcome.replay, outcome.plan.intent.name));
+    } else if (outcome && outcome.kind === "needs_agreement") {
+      parts.push(el("div", { class: "panel" }, el("h2", {}, "Как фабрика поняла запрос"), el("p", {}, outcome.plan.understanding)));
+      parts.push(findingsPanel(outcome.findings));
+      if (outcome.replay) parts.push(replayPanel(outcome.replay, outcome.plan.intent.name));
+    }
+    detail.replaceChildren(...parts);
+  }
+
+  async function select(id) {
+    selected = id;
+    history.replaceState(null, "", `/changes?id=${encodeURIComponent(id)}`);
+    clearTimeout(timer);
+    try {
+      const record = await api(`/api/changes/${encodeURIComponent(id)}`);
+      render(record);
+      await refreshList();
+      if (record.status === "running") timer = setTimeout(() => select(id), 3000);
+    } catch (error) {
+      detail.replaceChildren(el("div", { class: "panel" }, el("p", { class: "error" }, error.message)));
+    }
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const submit = document.getElementById("change-submit");
+    const text = document.getElementById("change-text");
+    errorBox.hidden = true;
+    submit.disabled = true;
+    try {
+      const created = await api("/api/changes", { method: "POST", body: JSON.stringify({ text: text.value }) });
+      form.reset();
+      await select(created.id);
+    } catch (error) {
+      errorBox.textContent = error.message;
+      errorBox.hidden = false;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  refreshList().then(items => {
+    if (!selected && items.length) selected = items[0].id;
+    if (selected) select(selected);
+  }).catch(error => { listBox.replaceChildren(el("p", { class: "error" }, error.message)); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+metadata:
+  atespace: factory
+  name: file-check-live
+workerSelector:
+  matchLabels:
+    workload: factory-file-check-live
+containers:
+- name: file-check-live
+  image: localhost:15002/factory-runtime:demo@sha256:a5a6e2e623d8f42a19c7d35a4e52b175b748f65047e1845a4868e20d89540d59
+  command:
+  - python
+  - -I
+  - /opt/server.py
+  securityContext:
+    capabilities:
+      drop:
+      - ALL
+  wakeupProbe:
+    httpGet:
+      path: /readyz
+      port: 80
+resources:
+  limits:
+    cpuMillicores: 1000
+    memoryBytes: 268435456
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY
+  goldenSnapshotConfig:
+    mode: GOLDEN_SNAPSHOT_MODE_DISABLED

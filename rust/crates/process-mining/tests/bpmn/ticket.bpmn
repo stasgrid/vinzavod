@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand in the Camunda Modeler layout, BPMN 2.0 (OMG formal/2013-12-09). -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_1" name="Поддержка" processRef="Process_ticket" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_ticket" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_l1" name="L1">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Created</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Route</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_quota" name="Квоты">
+        <bpmn:flowNodeRef>ToQuota</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>CheckLimits</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Resolved</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_billing" name="Биллинг">
+        <bpmn:flowNodeRef>ToBilling</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Notify</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Обращение" />
+    <bpmn:userTask id="Created" name="Создан" />
+    <bpmn:exclusiveGateway id="Route" name="Тема?" />
+    <bpmn:task id="ToQuota" name="Направлен  в квоты" />
+    <bpmn:task id="ToBilling" name="Направлен в биллинг" />
+    <bpmn:exclusiveGateway id="Merge" />
+    <bpmn:parallelGateway id="Fork" />
+    <bpmn:serviceTask id="CheckLimits" name="Проверка лимитов" />
+    <bpmn:sendTask id="Notify" name="Уведомление" />
+    <bpmn:parallelGateway id="Join" />
+    <bpmn:task id="Resolved" name="Решён" />
+    <bpmn:endEvent id="End" />
+    <bpmn:sequenceFlow id="f1" sourceRef="Start" targetRef="Created" />
+    <bpmn:sequenceFlow id="f2" sourceRef="Created" targetRef="Route" />
+    <bpmn:sequenceFlow id="f3" name="квоты" sourceRef="Route" targetRef="ToQuota" />
+    <bpmn:sequenceFlow id="f4" name="биллинг" sourceRef="Route" targetRef="ToBilling" />
+    <bpmn:sequenceFlow id="f5" sourceRef="ToQuota" targetRef="Merge" />
+    <bpmn:sequenceFlow id="f6" sourceRef="ToBilling" targetRef="Merge" />
+    <bpmn:sequenceFlow id="f7" sourceRef="Merge" targetRef="Fork" />
+    <bpmn:sequenceFlow id="f8" sourceRef="Fork" targetRef="CheckLimits" />
+    <bpmn:sequenceFlow id="f9" sourceRef="Fork" targetRef="Notify" />
+    <bpmn:sequenceFlow id="f10" sourceRef="CheckLimits" targetRef="Join" />
+    <bpmn:sequenceFlow id="f11" sourceRef="Notify" targetRef="Join" />
+    <bpmn:sequenceFlow id="f12" sourceRef="Join" targetRef="Resolved" />
+    <bpmn:sequenceFlow id="f13" sourceRef="Resolved" targetRef="End" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="100" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

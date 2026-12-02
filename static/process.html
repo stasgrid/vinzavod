@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Process mining</title>
+  <style>
+    @font-face { font-family: Manrope; src: url("/static/manrope.ttf") format("truetype"); font-weight: 200 800; }
+    :root {
+      --background: #1b1b1b; --surface: #222222; --paper: #262626; --ink: #f4f4f4; --muted: #a4a4a4;
+      --line: #3a3a3a; --green: #26d07c; --amber: #ffb547; --red: #ff5d6c; --mint: rgba(38,208,124,.12);
+      --amber-soft: rgba(255,181,71,.10);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--ink); font: 14px/1.5 Manrope, system-ui, sans-serif; }
+    a { color: var(--green); }
+    header { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+    header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    header .back { margin-left: auto; color: var(--muted); text-decoration: none; }
+    main { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; max-width: 1440px; margin: 0 auto; padding: 24px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 16px; } }
+    aside, section { min-width: 0; }
+    .panel { background: var(--surface); border: 1px solid var(--line); padding: 16px; }
+    .panel + .panel { margin-top: 16px; }
+    h2 { margin: 0 0 12px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    label { display: block; color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
+    input[type=text], select { width: 100%; padding: 7px 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); font: inherit; }
+    input[type=file] { width: 100%; color: var(--muted); font: inherit; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+    button, .button { display: inline-block; margin-top: 10px; padding: 8px 14px; border: 0; background: var(--green); color: #0d1a13; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+    button.secondary { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+    button:disabled { opacity: .5; cursor: progress; }
+    :focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+    .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+    .error { color: var(--red); margin: 8px 0 0; }
+    .list { display: flex; flex-direction: column; gap: 6px; }
+    .item { width: 100%; text-align: left; padding: 9px 10px; background: var(--paper); color: var(--ink); border: 1px solid transparent; margin: 0; font-weight: 400; }
+    .item[aria-current="true"] { border-color: var(--green); }
+    .item small { display: block; color: var(--muted); }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .tile { background: var(--paper); padding: 12px; }
+    .tile b { display: block; font-size: 22px; font-weight: 700; }
+    .tile span { color: var(--muted); font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+    th { color: var(--muted); font-size: 12px; font-weight: 700; }
+    td.num { text-align: right; white-space: nowrap; }
+    .bar { height: 6px; background: var(--green); margin-top: 4px; min-width: 2px; }
+    .map { width: 100%; overflow-x: auto; background: var(--paper); }
+    .map svg text { fill: var(--ink); font: 12px Manrope, system-ui, sans-serif; }
+    .map svg .count { fill: var(--muted); font-size: 11px; }
+    .tree { font-family: ui-monospace, monospace; background: var(--paper); padding: 10px; overflow-x: auto; white-space: pre-wrap; }
+    .row { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 160px; }
+    .warn { border-left: 3px solid var(--amber); background: var(--amber-soft); padding: 8px 12px; margin-top: 10px; }
+    .chip { display: inline-block; padding: 1px 8px; margin: 2px 4px 2px 0; background: var(--paper); border: 1px solid var(--line); font-size: 12px; }
+    .empty { color: var(--muted); }
+    .card { background: var(--paper); padding: 12px; border-left: 3px solid var(--green); }
+    .card + .card { margin-top: 10px; }
+    .card .title { font-weight: 700; }
+    .card .meta { color: var(--muted); font-size: 12px; margin: 4px 0; }
+    .card details { margin-top: 6px; }
+    .card summary { cursor: pointer; color: var(--muted); }
+    .card textarea { width: 100%; margin-top: 6px; padding: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); font: inherit; resize: vertical; }
+    .status { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 700; background: var(--surface); border: 1px solid var(--line); }
+    .status.in_factory, .status.measured { color: var(--green); border-color: var(--green); }
+    .status.awaiting_owner { color: var(--amber); border-color: var(--amber); }
+    .actions { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin-top: 8px; }
+    .actions select { width: auto; min-width: 180px; }
+    .actions button { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Process mining</h1>
+    <a class="back" href="/map" style="margin-left:auto">Живая карта</a><a class="back" href="/" style="margin-left:0">Вернуться в кабинет</a>
+  </header>
+  <main>
+    <aside>
+      <div class="panel">
+        <h2>Журналы событий</h2>
+        <div class="list" id="logs"><p class="empty">Загрузка…</p></div>
+      </div>
+      <form class="panel" id="log-form">
+        <h2>Загрузить журнал (CSV)</h2>
+        <label for="log-file">Файл по контракту docs/specs/event-log-contract.ru.md</label>
+        <input id="log-file" type="file" accept=".csv,text/csv" required>
+        <label for="log-name">Название</label>
+        <input id="log-name" type="text" placeholder="Обращения за ноябрь">
+        <div class="grid2">
+          <div><label for="col-case">Колонка кейса</label><input id="col-case" type="text" value="case_id"></div>
+          <div><label for="col-activity">Колонка действия</label><input id="col-activity" type="text" value="activity"></div>
+          <div><label for="col-time">Колонка времени</label><input id="col-time" type="text" value="timestamp"></div>
+          <div><label for="col-resource">Колонка команды</label><input id="col-resource" type="text" value="resource"></div>
+        </div>
+        <button type="submit">Загрузить</button>
+        <p class="error" id="log-error" hidden></p>
+      </form>
+      <div class="panel">
+        <h2>Регламентные модели (BPMN)</h2>
+        <div class="list" id="models"><p class="empty">Загрузка…</p></div>
+      </div>
+      <form class="panel" id="model-form">
+        <h2>Загрузить модель</h2>
+        <label for="model-file">BPMN 2.0 из Stormbpmn, Camunda Modeler или другого редактора</label>
+        <input id="model-file" type="file" accept=".bpmn,.xml" required>
+        <button type="submit">Загрузить</button>
+        <p class="error" id="model-error" hidden></p>
+      </form>
+    </aside>
+    <section id="detail"><div class="panel"><p class="empty">Выберите журнал.</p></div></section>
+  </main>
+  <script>
+  "use strict";
+  const state = { log: null, model: null, logs: [], models: [], noise: 0.2 };
+  const detail = document.getElementById("detail");
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === "class") node.className = value; else node.setAttribute(key, value);
+    }
+    for (const child of children) node.append(child instanceof Node ? child : document.createTextNode(String(child ?? "")));
+    return node;
+  }
+  function svg(tag, attrs = {}, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  async function api(path, options) {
+    const response = await fetch(path, options);
+    if (response.status === 401) { location.href = "/auth/login?next=/process"; throw new Error("Требуется вход"); }
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.detail || `Ошибка ${response.status}`);
+    return body;
+  }
+  const minutes = ms => {
+    const m = ms / 60000;
+    if (m < 60) return `${Math.round(m)} мин`;
+    if (m < 48 * 60) return `${(m / 60).toFixed(1).replace(".", ",")} ч`;
+    return `${(m / 1440).toFixed(1).replace(".", ",")} дн`;
+  };
+  const percent = x => x == null ? "—" : `${(x * 100).toFixed(1).replace(".", ",")} %`;
+
+  function renderLists() {
+    const logs = document.getElementById("logs");
+    logs.replaceChildren(...(state.logs.length ? state.logs.map(log => {
+      const button = el("button", { class: "item", type: "button", "aria-current": String(log.id === state.log) },
+        log.name, el("small", {}, `${log.cases} кейсов · ${log.events} событий`));
+      button.addEventListener("click", () => { state.log = log.id; renderLists(); showLog(); });
+      return button;
+    }) : [el("p", { class: "empty" }, "Журналов пока нет")]));
+    const models = document.getElementById("models");
+    models.replaceChildren(...(state.models.length ? state.models.map(model => {
+      const button = el("button", { class: "item", type: "button", "aria-current": String(model.id === state.model) },
+        model.name, el("small", {}, `${model.tasks} задач${model.lanes.length ? " · дорожки: " + model.lanes.join(", ") : ""}`));
+      button.addEventListener("click", () => { state.model = model.id; renderLists(); if (state.log) showLog(); });
+      return button;
+    }) : [el("p", { class: "empty" }, "Моделей пока нет")]));
+  }
+
+  async function refresh() {
+    [state.logs, state.models] = await Promise.all([api("/api/process/logs"), api("/api/process/models")]);
+    const wanted = new URLSearchParams(location.search).get("log");
+    if (!state.log && wanted && state.logs.some(l => l.id === wanted)) state.log = wanted;
+    if (!state.log && state.logs.length) state.log = state.logs[0].id;
+    if (!state.model && state.models.length) state.model = state.models[0].id;
+    renderLists();
+    if (state.log) showLog();
+  }
+
+  /// Layered layout: each activity sits one column right of its earliest predecessor.
+  function processMap(dfg) {
+    const edges = [...dfg.edges].sort((a, b) => b.frequency - a.frequency).slice(0, 60);
+    const names = Object.keys(dfg.activities);
+    const rank = Object.fromEntries(names.map(n => [n, Infinity]));
+    const queue = Object.keys(dfg.start);
+    queue.forEach(n => rank[n] = 0);
+    while (queue.length) {
+      const node = queue.shift();
+      for (const e of edges) if (e.from === node && rank[e.to] === Infinity) { rank[e.to] = rank[node] + 1; queue.push(e.to); }
+    }
+    names.forEach(n => { if (rank[n] === Infinity) rank[n] = 0; });
+    const columns = {};
+    names.sort((a, b) => dfg.activities[b] - dfg.activities[a]).forEach(n => (columns[rank[n]] ||= []).push(n));
+    const pos = {};
+    const W = 150, H = 44, GX = 70, GY = 26;
+    let height = 0;
+    for (const [r, list] of Object.entries(columns)) list.forEach((n, i) => {
+      pos[n] = { x: 20 + r * (W + GX), y: 20 + i * (H + GY) };
+      height = Math.max(height, pos[n].y + H + 20);
+    });
+    const width = 20 + (Math.max(...Object.keys(columns).map(Number)) + 1) * (W + GX);
+    const root = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Карта процесса" });
+    const defs = svg("defs");
+    const marker = svg("marker", { id: "arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+    marker.append(svg("path", { d: "M0,0 L10,5 L0,10 z", fill: "#a4a4a4" }));
+    defs.append(marker); root.append(defs);
+    const max = Math.max(1, ...edges.map(e => e.frequency));
+    for (const e of edges) {
+      const a = pos[e.from], b = pos[e.to];
+      if (!a || !b) continue;
+      const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
+      const back = x2 <= x1;
+      const d = back
+        ? `M${a.x + W / 2},${a.y + H} C${a.x + W / 2},${a.y + H + 40} ${b.x + W / 2},${b.y + H + 40} ${b.x + W / 2},${b.y + H}`
+        : `M${x1},${y1} C${x1 + GX / 2},${y1} ${x2 - GX / 2},${y2} ${x2},${y2}`;
+      const path = svg("path", { d, fill: "none", stroke: back ? "#ffb547" : "#26d07c", "stroke-opacity": "0.7",
+        "stroke-width": String(1 + 4 * e.frequency / max), "marker-end": "url(#arrow)" });
+      path.append(svg("title", {}, `${e.from} → ${e.to}: ${e.frequency}, медиана ${minutes(e.median_ms)}`));
+      root.append(path);
+      const lx = back ? (a.x + b.x + W) / 2 : (x1 + x2) / 2, ly = back ? Math.max(a.y, b.y) + H + 36 : (y1 + y2) / 2 - 4;
+      root.append(svg("text", { x: lx, y: ly, class: "count", "text-anchor": "middle" }, String(e.frequency)));
+    }
+    for (const [name, p] of Object.entries(pos)) {
+      const box = svg("rect", { x: p.x, y: p.y, width: W, height: H, fill: "#222222", stroke: Object.hasOwn(dfg.start, name) ? "#26d07c" : "#3a3a3a" });
+      box.append(svg("title", {}, `${name}: ${dfg.activities[name]} событий`));
+      root.append(box);
+      const label = name.length > 20 ? name.slice(0, 19) + "…" : name;
+      root.append(svg("text", { x: p.x + 8, y: p.y + 18 }, label));
+      root.append(svg("text", { x: p.x + 8, y: p.y + 34, class: "count" }, `${dfg.activities[name]}`));
+    }
+    return el("div", { class: "map" }, root);
+  }
+
+  async function showLog() {
+    const log = state.logs.find(l => l.id === state.log);
+    if (!log) return;
+    detail.replaceChildren(el("div", { class: "panel" }, el("p", { class: "empty" }, "Считаем…")));
+    try {
+      const [overview, discovery] = await Promise.all([
+        api(`/api/process/logs/${encodeURIComponent(log.id)}/overview`),
+        api(`/api/process/logs/${encodeURIComponent(log.id)}/discovery?noise=${state.noise}`),
+      ]);
+      const perf = overview.performance;
+      const head = el("div", { class: "panel" }, el("h2", {}, log.name),
+        el("div", { class: "tiles" },
+          el("div", { class: "tile" }, el("b", {}, perf.cases), el("span", {}, "кейсов")),
+          el("div", { class: "tile" }, el("b", {}, log.events), el("span", {}, "событий")),
+          el("div", { class: "tile" }, el("b", {}, minutes(perf.cycle.median_ms)), el("span", {}, "медиана времени цикла")),
+          el("div", { class: "tile" }, el("b", {}, minutes(perf.cycle.p90_ms)), el("span", {}, "p90 времени цикла")),
+          el("div", { class: "tile" }, el("b", {}, percent(perf.cases_with_rework / Math.max(1, perf.cases))), el("span", {}, "кейсов с повторами")),
+          el("div", { class: "tile" }, el("b", {}, overview.variants.length), el("span", {}, "вариантов (до 50)"))));
+      const total = Math.max(1, perf.cases);
+      const variants = el("table", {}, el("tr", {}, el("th", {}, "Путь кейса"), el("th", {}, "Кейсов")),
+        ...overview.variants.slice(0, 10).map(v => el("tr", {},
+          el("td", {}, v.activities.join(" → "), el("div", { class: "bar", style: `width:${100 * v.cases / total}%` })),
+          el("td", { class: "num" }, `${v.cases} · ${percent(v.cases / total)}`))));
+      const handoffs = overview.handoffs.length
+        ? el("table", {}, el("tr", {}, el("th", {}, "От команды"), el("th", {}, "К команде"), el("th", {}, "Передач")),
+            ...overview.handoffs.slice(0, 15).map(h => el("tr", {}, el("td", {}, h.from), el("td", {}, h.to), el("td", { class: "num" }, h.count))))
+        : el("p", { class: "empty" }, "В журнале нет колонки команды.");
+      const noise = el("input", { type: "range", min: "0", max: "0.5", step: "0.05", value: String(state.noise), "aria-label": "Порог шума" });
+      const noiseLabel = el("span", { class: "hint" }, `порог шума ${state.noise}`);
+      noise.addEventListener("change", () => { state.noise = Number(noise.value); showLog(); });
+      const download = el("a", { class: "button", href: `/api/process/logs/${encodeURIComponent(log.id)}/model.bpmn?noise=${state.noise}`, download: "" }, "Скачать BPMN для Stormbpmn");
+      const model = el("div", { class: "panel" }, el("h2", {}, "Модель «как есть» (Inductive Miner)"),
+        el("div", { class: "row" }, el("div", {}, noise, noiseLabel), el("div", {}, download)),
+        el("p", { class: "hint" }, `Fitness модели на журнале: ${percent(discovery.fitness)}, кейсов без отклонений: ${discovery.fitting_cases}. Файл открывается в Stormbpmn, Camunda Modeler и других BPMN-редакторах.`),
+        el("div", { class: "tree" }, discovery.tree));
+      detail.replaceChildren(head, await recommendationsPanel(log), await improvementsPanel(),
+        el("div", { class: "panel" }, el("h2", {}, "Карта процесса"), processMap(overview.dfg),
+          el("p", { class: "hint" }, "Зелёные связи идут вперёд, жёлтые возвращают назад (повторы). Наведите на связь, чтобы увидеть медиану времени.")),
+        el("div", { class: "panel" }, el("h2", {}, "Варианты"), variants),
+        model,
+        await conformancePanel(log),
+        el("div", { class: "panel" }, el("h2", {}, "Передачи между командами"), handoffs));
+    } catch (error) {
+      detail.replaceChildren(el("div", { class: "panel" }, el("p", { class: "error" }, error.message)));
+    }
+  }
+
+  const MECHANISM = {
+    rule_change: "Правило в фабрике изменений", workflow: "Workflow (фабрика приложений)",
+    process_change: "Изменение регламента", data_collection: "Сбор данных",
+  };
+  const STATUS = { proposed: "Предложена", in_factory: "В фабрике", awaiting_owner: "У владельца", measured: "Эффект измерен" };
+  const isShare = metric => ["activity_share", "repeat_share", "handoff_share"].includes(metric.kind);
+  const metricValue = (metric, value) => value == null ? "—" : isShare(metric) ? percent(value) : minutes(value);
+  const metricName = m => ({
+    activity_share: `доля кейсов с «${m.activity}»`, repeat_share: `доля кейсов с повтором «${m.activity}»`,
+    handoff_share: `доля передач «${m.from}» → «${m.to}»`, transition_median: `медиана «${m.from}» → «${m.to}»`,
+    cycle_median: "медиана времени цикла",
+  })[m.kind] || m.kind;
+
+  async function recommendationsPanel(log) {
+    const panel = el("div", { class: "panel" }, el("h2", {}, "Рекомендации: что автоматизировать"));
+    try {
+      const model = state.model ? `?model=${encodeURIComponent(state.model)}` : "";
+      const found = await api(`/api/process/logs/${encodeURIComponent(log.id)}/insights${model}`);
+      if (!found.length) { panel.append(el("p", { class: "empty" }, "Существенных находок нет.")); return panel; }
+      for (const insight of found.slice(0, 8)) {
+        const r = insight.recommendation;
+        const draft = el("textarea", { rows: "4", "aria-label": "Черновик автоматизации" });
+        draft.value = r.draft;
+        const create = el("button", { type: "button" }, "Создать автоматизацию");
+        const problem = el("span", { class: "error" });
+        create.addEventListener("click", async () => {
+          create.disabled = true;
+          try {
+            await api("/api/improvements", { method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ log: log.id, model: state.model, insight: insight.id, draft: draft.value }) });
+            await showLog();
+          } catch (e) { problem.textContent = e.message; create.disabled = false; }
+        });
+        const canDraft = ["bottleneck", "rework", "reassignment", "ping_pong"].includes(insight.kind);
+        const draftButton = el("button", { type: "button", class: "secondary" }, "Собрать workflow и проверить на истории");
+        draftButton.addEventListener("click", async () => {
+          draftButton.disabled = true;
+          try {
+            const model = state.model ? `?model=${encodeURIComponent(state.model)}` : "";
+            const draft = await api(`/api/process/logs/${encodeURIComponent(log.id)}/insights/${encodeURIComponent(insight.id)}/workflow${model}`, { method: "POST" });
+            try { sessionStorage.setItem("workflow-draft", JSON.stringify({ ...draft, log: log.name })); } catch (_) { /* storage may be blocked */ }
+            location.href = "/automations?draft=1";
+          } catch (e) { problem.textContent = e.message; draftButton.disabled = false; }
+        });
+        const hours = insight.weekly_hours_lost > 0 ? ` · потери ≈ ${insight.weekly_hours_lost.toFixed(1).replace(".", ",")} ч/нед` : "";
+        panel.append(el("div", { class: "card" },
+          el("div", { class: "title" }, insight.title),
+          el("div", { class: "meta" }, `Владелец: ${insight.owner || "не определён"} · кейсов: ${insight.affected_cases}${hours}`),
+          el("div", {}, el("b", {}, r.title), ` — ${MECHANISM[r.mechanism] || r.mechanism}`),
+          el("div", { class: "meta" }, `Метрика: ${metricName(insight.metric)}: сейчас ${metricValue(insight.metric, insight.baseline)}, цель ${metricValue(insight.metric, r.target)}`),
+          el("details", {}, el("summary", {}, "Черновик автоматизации — уточните перед созданием"), draft),
+          el("div", { class: "actions" }, create, canDraft ? draftButton : "", problem)));
+      }
+    } catch (error) { panel.append(el("p", { class: "error" }, error.message)); }
+    return panel;
+  }
+
+  async function improvementsPanel() {
+    const panel = el("div", { class: "panel" }, el("h2", {}, "Задачи на улучшение"));
+    try {
+      const tasks = await api("/api/improvements");
+      if (!tasks.length) { panel.append(el("p", { class: "empty" }, "Задач пока нет: создайте автоматизацию из рекомендации.")); return panel; }
+      for (const task of tasks.slice(0, 20)) {
+        const r = task.recommendation, problem = el("span", { class: "error" });
+        const actions = el("div", { class: "actions" });
+        if (task.status === "proposed") {
+          const approve = el("button", { type: "button" }, r.factory === "changes" || r.factory === "software" ? "Утвердить и отправить в фабрику" : "Утвердить");
+          approve.addEventListener("click", async () => {
+            approve.disabled = true;
+            try { await api(`/api/improvements/${task.id}/approve`, { method: "POST" }); await showLog(); }
+            catch (e) { problem.textContent = e.message; approve.disabled = false; }
+          });
+          actions.append(approve);
+        } else {
+          const pick = el("select", { "aria-label": "Журнал после изменения" },
+            ...state.logs.map(l => el("option", { value: l.id }, l.name)));
+          const measure = el("button", { type: "button", class: "secondary" }, "Измерить эффект");
+          measure.addEventListener("click", async () => {
+            measure.disabled = true;
+            try {
+              await api(`/api/improvements/${task.id}/measure`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ log: pick.value }) });
+              await showLog();
+            } catch (e) { problem.textContent = e.message; measure.disabled = false; }
+          });
+          actions.append(pick, measure);
+        }
+        actions.append(problem);
+        const links = [];
+        if (task.change_id) links.push(el("a", { href: `/changes?id=${encodeURIComponent(task.change_id)}` }, `запрос в фабрике изменений${task.factory_status ? " (" + task.factory_status + ")" : ""}`));
+        if (task.software_task_id) links.push(el("a", { href: `/?task=${encodeURIComponent(task.software_task_id)}` }, "черновик в фабрике приложений"));
+        const effect = task.effect ? el("div", { class: task.effect.enough_data ? "meta" : "warn" },
+          `Эффект: было ${metricValue(task.metric, task.effect.before)}, стало ${metricValue(task.metric, task.effect.after)} (кейсов ${task.effect.cases_before} → ${task.effect.cases_after})`,
+          task.effect.enough_data ? "" : ". Данных мало (меньше 30 кейсов) — вывод предварительный.") : "";
+        panel.append(el("div", { class: "card" },
+          el("div", { class: "title" }, r.title, " ", el("span", { class: `status ${task.status}` }, STATUS[task.status] || task.status)),
+          el("div", { class: "meta" }, `${MECHANISM[r.mechanism] || r.mechanism} · ${metricName(task.metric)}: база ${metricValue(task.metric, task.baseline)}, цель ${metricValue(task.metric, r.target)}`),
+          el("div", { class: "meta" }, `Создал: ${task.created_by || "—"}${task.draft_edited_by ? " · черновик уточнён" : ""}${task.approved_by ? " · утвердил: " + task.approved_by : ""}`),
+          el("details", {}, el("summary", {}, "Текст автоматизации"), el("p", {}, r.draft)),
+          links.length ? el("div", { class: "meta" }, ...links.flatMap((l, i) => i ? [" · ", l] : [l])) : "",
+          effect, actions));
+      }
+    } catch (error) { panel.append(el("p", { class: "error" }, error.message)); }
+    return panel;
+  }
+
+  async function conformancePanel(log) {
+    const panel = el("div", { class: "panel" }, el("h2", {}, "Сверка с регламентом"));
+    const model = state.models.find(m => m.id === state.model);
+    if (!model) { panel.append(el("p", { class: "empty" }, "Загрузите регламентную модель BPMN слева.")); return panel; }
+    try {
+      const r = await api(`/api/process/logs/${encodeURIComponent(log.id)}/conformance?model=${encodeURIComponent(model.id)}`);
+      panel.append(el("p", {}, `Модель: ${model.name}`), el("div", { class: "tiles" },
+        el("div", { class: "tile" }, el("b", {}, percent(r.fitting_cases / Math.max(1, log.cases))), el("span", {}, "кейсов идут по регламенту")),
+        el("div", { class: "tile" }, el("b", {}, percent(r.alignment_fitness)), el("span", {}, "fitness (alignments)")),
+        el("div", { class: "tile" }, el("b", {}, percent(r.precision)), el("span", {}, "precision"))));
+      if (r.note) panel.append(el("p", { class: "hint" }, r.note));
+      if (r.deviations?.length) {
+        panel.append(el("table", {}, el("tr", {}, el("th", {}, "Лишние шаги (есть в жизни, нет в регламенте)"), el("th", {}, "Пропущенные шаги"), el("th", {}, "Кейсов")),
+          ...r.deviations.slice(0, 15).map(d => el("tr", {},
+            el("td", {}, ...(d.log_only.length ? d.log_only.map(a => el("span", { class: "chip" }, a)) : ["—"])),
+            el("td", {}, ...(d.model_only.length ? d.model_only.map(a => el("span", { class: "chip" }, a)) : ["—"])),
+            el("td", { class: "num" }, d.cases)))));
+      }
+      if (r.teams_outside_lanes?.length) panel.append(el("div", { class: "warn" }, "Команды, которых нет в дорожках регламента: ", ...r.teams_outside_lanes.map(t => el("span", { class: "chip" }, t))));
+      if (r.activities_outside_model?.length) panel.append(el("div", { class: "warn" }, "Действия вне модели: ", ...r.activities_outside_model.map(t => el("span", { class: "chip" }, t))));
+      if (r.model_activities_never_seen?.length) panel.append(el("div", { class: "warn" }, "Шаги регламента, которых нет в журнале: ", ...r.model_activities_never_seen.map(t => el("span", { class: "chip" }, t))));
+    } catch (error) {
+      panel.append(el("p", { class: "error" }, error.message));
+    }
+    return panel;
+  }
+
+  function upload(formId, errorId, send) {
+    const form = document.getElementById(formId), error = document.getElementById(errorId);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      error.hidden = true;
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try { await send(); form.reset(); await refresh(); }
+      catch (e) { error.textContent = e.message; error.hidden = false; }
+      finally { button.disabled = false; }
+    });
+  }
+  upload("log-form", "log-error", async () => {
+    const file = document.getElementById("log-file").files[0];
+    const params = new URLSearchParams({
+      name: document.getElementById("log-name").value || file.name,
+      case: document.getElementById("col-case").value, activity: document.getElementById("col-activity").value,
+      timestamp: document.getElementById("col-time").value, resource: document.getElementById("col-resource").value,
+    });
+    const created = await api(`/api/process/logs?${params}`, { method: "POST", headers: { "Content-Type": "text/csv" }, body: await file.text() });
+    state.log = created.id;
+  });
+  upload("model-form", "model-error", async () => {
+    const file = document.getElementById("model-file").files[0];
+    const created = await api("/api/process/models", { method: "POST", headers: { "Content-Type": "application/xml" }, body: await file.text() });
+    state.model = created.id;
+  });
+  refresh().catch(error => detail.replaceChildren(el("div", { class: "panel" }, el("p", { class: "error" }, error.message))));
+  </script>
+</body>
+</html>
