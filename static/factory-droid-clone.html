@@ -486,7 +486,7 @@
                         <div class="message-time">10:30 AM</div>
                     </div>
                     <div class="message-content">
-                        Refactor authentication service to use JWT tokens instead of sessions. Keep backwards compatibility for 2 weeks.
+                        Перепиши auth на JWT вместо сессий. Оставь обратную совместимость на 2 недели.
                     </div>
                 </div>
 
@@ -497,13 +497,13 @@
                         <div class="message-time">10:30 AM</div>
                     </div>
                     <div class="message-content">
-                        I'll refactor the auth service to JWT while maintaining session compatibility. Here's my plan:<br><br>
-                        1. Add JWT generation/validation middleware<br>
-                        2. Update login endpoint to issue both session + JWT<br>
-                        3. Add JWT verification to protected routes<br>
-                        4. Keep session validation as fallback<br>
-                        5. Add migration guide for clients<br><br>
-                        Starting implementation...
+                        План:<br><br>
+                        1. JWT middleware (генерация + проверка)<br>
+                        2. Login выдает JWT + session<br>
+                        3. Protected routes принимают оба<br>
+                        4. Session как fallback<br>
+                        5. Гайд миграции<br><br>
+                        Начинаю...
                     </div>
                 </div>
 
