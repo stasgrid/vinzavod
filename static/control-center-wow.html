@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Винзавод — AI Factory</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        /* Animated gradient background */
+        .bg-gradient {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background:
+                radial-gradient(circle at 20% 50%, rgba(38, 208, 124, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(168, 85, 247, 0.06) 0%, transparent 50%);
+            animation: bgShift 20s ease infinite;
+        }
+
+        @keyframes bgShift {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1800px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* Hero Section */
+        .hero {
+            text-align: center;
+            padding: 4rem 0 3rem 0;
+            background: linear-gradient(180deg, rgba(26, 208, 124, 0.03) 0%, transparent 100%);
+        }
+
+        .hero h1 {
+            font-size: 4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #26d07c 0%, #3b82f6 50%, #a855f7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 1rem;
+            letter-spacing: -0.02em;
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            color: #888;
+            max-width: 600px;
+            margin: 0 auto 2rem auto;
+        }
+
+        /* Stats Row */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 2rem;
+            text-align: center;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #26d07c, transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .stat-card:hover {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(38, 208, 124, 0.3);
+            transform: translateY(-4px);
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-value {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #26d07c, #2edb87);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        /* Droids Panel */
+        .droids-panel {
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 1.5rem;
+            height: fit-content;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .panel-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .btn-new {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(135deg, #26d07c, #2edb87);
+            color: #000;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.875rem;
+        }
+
+        .btn-new:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 24px rgba(38, 208, 124, 0.3);
+        }
+
+        /* Droid Item */
+        .droid {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .droid::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #26d07c, #3b82f6);
+            transform: scaleY(0);
+            transition: transform 0.3s;
+        }
+
+        .droid:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(38, 208, 124, 0.3);
+        }
+
+        .droid:hover::before {
+            transform: scaleY(1);
+        }
+
+        .droid-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .droid-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #26d07c20, #3b82f620);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+
+        .droid-info {
+            flex: 1;
+        }
+
+        .droid-name {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .droid-status {
+            font-size: 0.75rem;
+            color: #666;
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 0.75rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #26d07c, #2edb87);
+            border-radius: 2px;
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Workspace */
+        .workspace {
+            display: grid;
+            gap: 2rem;
+        }
+
+        .workspace-card {
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 2rem;
+        }
+
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Pipeline Stages */
+        .pipeline {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1rem;
+        }
+
+        .stage {
+            text-align: center;
+            padding: 1.5rem 1rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .stage.active {
+            background: rgba(38, 208, 124, 0.1);
+            border-color: rgba(38, 208, 124, 0.3);
+        }
+
+        .stage.active::after {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(135deg, #26d07c, #3b82f6);
+            border-radius: 12px;
+            z-index: -1;
+            opacity: 0.2;
+        }
+
+        .stage-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .stage-name {
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .stage-status {
+            font-size: 0.75rem;
+            color: #666;
+        }
+
+        /* Terminal */
+        .terminal {
+            background: #0a0a0a;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.875rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .terminal-line {
+            margin-bottom: 0.5rem;
+            color: #26d07c;
+        }
+
+        .terminal-line.info { color: #3b82f6; }
+        .terminal-line.warn { color: #f59e0b; }
+
+        /* Floating Action Button */
+        .fab {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, #26d07c, #2edb87);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: 0 8px 32px rgba(38, 208, 124, 0.4);
+            transition: all 0.3s;
+            z-index: 100;
+        }
+
+        .fab:hover {
+            transform: scale(1.1) rotate(90deg);
+            box-shadow: 0 12px 48px rgba(38, 208, 124, 0.6);
+        }
+
+        @media (max-width: 1200px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .pipeline {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-gradient"></div>
+
+    <div class="container">
+        <div class="hero">
+            <h1>Винзавод</h1>
+            <p>AI-powered software factory. От идеи до production за минуты.</p>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-value">4</div>
+                <div class="stat-label">Агентов активно</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">12</div>
+                <div class="stat-label">Задач выполнено</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">92%</div>
+                <div class="stat-label">Успешность</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">4.2м</div>
+                <div class="stat-label">Среднее время</div>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <div class="droids-panel">
+                <div class="panel-header">
+                    <div class="panel-title">Active Droids</div>
+                    <button class="btn-new">+ New</button>
+                </div>
+
+                <div class="droid">
+                    <div class="droid-header">
+                        <div class="droid-avatar">🏗️</div>
+                        <div class="droid-info">
+                            <div class="droid-name">Auth Refactor</div>
+                            <div class="droid-status">Генерация кода • 2/4</div>
+                        </div>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: 50%"></div>
+                    </div>
+                </div>
+
+                <div class="droid">
+                    <div class="droid-header">
+                        <div class="droid-avatar">✅</div>
+                        <div class="droid-info">
+                            <div class="droid-name">Payment Gateway</div>
+                            <div class="droid-status">Завершено • 4ч 12м</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="droid">
+                    <div class="droid-header">
+                        <div class="droid-avatar">⏸️</div>
+                        <div class="droid-info">
+                            <div class="droid-name">DB Migration</div>
+                            <div class="droid-status">Ожидает подтверждения</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="workspace">
+                <div class="workspace-card">
+                    <div class="card-title">Pipeline</div>
+                    <div class="pipeline">
+                        <div class="stage active">
+                            <div class="stage-icon">📝</div>
+                            <div class="stage-name">Задача</div>
+                            <div class="stage-status">Создана</div>
+                        </div>
+                        <div class="stage active">
+                            <div class="stage-icon">🤖</div>
+                            <div class="stage-name">Генерация</div>
+                            <div class="stage-status">В работе</div>
+                        </div>
+                        <div class="stage">
+                            <div class="stage-icon">🧪</div>
+                            <div class="stage-name">Проверка</div>
+                            <div class="stage-status">Ожидает</div>
+                        </div>
+                        <div class="stage">
+                            <div class="stage-icon">🔀</div>
+                            <div class="stage-name">PR</div>
+                            <div class="stage-status">Ожидает</div>
+                        </div>
+                        <div class="stage">
+                            <div class="stage-icon">🚀</div>
+                            <div class="stage-name">Deploy</div>
+                            <div class="stage-status">Ожидает</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-card">
+                    <div class="card-title">Live Output</div>
+                    <div class="terminal">
+                        <div class="terminal-line">[22:30:45] Starting agent swarm...</div>
+                        <div class="terminal-line info">[22:30:46] Architect: Analyzing requirements</div>
+                        <div class="terminal-line info">[22:31:12] Architect: API contract created</div>
+                        <div class="terminal-line">[22:31:15] Server: Implementing backend...</div>
+                        <div class="terminal-line">[22:31:15] UI: Building interface...</div>
+                        <div class="terminal-line info">[22:32:03] Server: app.py created (142 lines)</div>
+                        <div class="terminal-line info">[22:32:11] UI: index.html created (89 lines)</div>
+                        <div class="terminal-line">[22:32:15] Reviewer: Running checks...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="fab" onclick="alert('+ Новая Mission')">+</div>
+</body>
+</html>
