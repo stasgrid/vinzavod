@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["bins/*", "crates/*"]
-default-members = ["bins/factory-engine", "bins/factory-web"]
+default-members = ["bins/factory-engine", "bins/factory-web", "bins/control-center-api"]
 
 [workspace.package]
 edition = "2024"
