@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vinzavod Control Center</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: #f5f5f7;
+            color: #1d1d1f;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Top navigation */
+        .topnav {
+            background: #fff;
+            border-bottom: 1px solid #d2d2d7;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            padding: 0 1.5rem;
+            gap: 2rem;
+        }
+
+        .logo {
+            font-size: 1.25rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 1.125rem;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 0.25rem;
+            flex: 1;
+        }
+
+        .nav-tab {
+            padding: 0.5rem 1rem;
+            background: transparent;
+            border: none;
+            color: #86868b;
+            font-size: 0.9375rem;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .nav-tab:hover {
+            background: #f5f5f7;
+            color: #1d1d1f;
+        }
+
+        .nav-tab.active {
+            background: #f5f5f7;
+            color: #1d1d1f;
+            font-weight: 500;
+        }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+            color: #86868b;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #34c759;
+        }
+
+        /* Main layout */
+        .main {
+            height: calc(100vh - 56px);
+            display: grid;
+            grid-template-columns: 280px 1fr 320px;
+            gap: 0;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: #fff;
+            border-right: 1px solid #d2d2d7;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        .sidebar-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .section-header {
+            font-size: 0.6875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #86868b;
+            margin-bottom: 0.5rem;
+            padding: 0 0.75rem;
+        }
+
+        .pipeline-item {
+            padding: 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-bottom: 0.25rem;
+        }
+
+        .pipeline-item:hover {
+            background: #f5f5f7;
+        }
+
+        .pipeline-item.active {
+            background: #e8e8ed;
+        }
+
+        .pipeline-title {
+            font-size: 0.9375rem;
+            font-weight: 500;
+            margin-bottom: 0.375rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .pipeline-status {
+            font-size: 0.8125rem;
+            color: #86868b;
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+
+        .status-badge {
+            padding: 0.125rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .status-badge.running {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .status-badge.success {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .status-badge.pending {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        /* Content area */
+        .content {
+            background: #f5f5f7;
+            overflow-y: auto;
+            padding: 1.5rem;
+        }
+
+        .content-header {
+            margin-bottom: 1.5rem;
+        }
+
+        .content-title {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .content-subtitle {
+            font-size: 0.9375rem;
+            color: #86868b;
+        }
+
+        /* Cards grid */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card {
+            background: #fff;
+            border: 1px solid #d2d2d7;
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #86868b;
+        }
+
+        .card-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.125rem;
+        }
+
+        .card-value {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .card-label {
+            font-size: 0.875rem;
+            color: #86868b;
+        }
+
+        /* Pipeline visualization */
+        .pipeline-viz {
+            background: #fff;
+            border: 1px solid #d2d2d7;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .pipeline-stages {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .stage {
+            flex: 1;
+            text-align: center;
+        }
+
+        .stage-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 0.75rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            border: 2px solid #d2d2d7;
+            background: #f5f5f7;
+            color: #86868b;
+        }
+
+        .stage.completed .stage-icon {
+            background: #34c759;
+            border-color: #34c759;
+            color: #fff;
+        }
+
+        .stage.active .stage-icon {
+            background: #007aff;
+            border-color: #007aff;
+            color: #fff;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .stage-label {
+            font-size: 0.8125rem;
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .stage-status {
+            font-size: 0.75rem;
+            color: #86868b;
+        }
+
+        .stage-connector {
+            width: 32px;
+            height: 2px;
+            background: #d2d2d7;
+            margin-bottom: 2.5rem;
+        }
+
+        .stage-connector.completed {
+            background: #34c759;
+        }
+
+        /* Activity log */
+        .activity-log {
+            background: #fff;
+            border: 1px solid #d2d2d7;
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+
+        .log-header {
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .log-entries {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #f5f5f7;
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-time {
+            font-size: 0.75rem;
+            color: #86868b;
+            min-width: 60px;
+        }
+
+        .log-message {
+            flex: 1;
+            font-size: 0.875rem;
+        }
+
+        .log-agent {
+            font-weight: 500;
+            color: #007aff;
+        }
+
+        /* Right panel */
+        .right-panel {
+            background: #fff;
+            border-left: 1px solid #d2d2d7;
+            overflow-y: auto;
+            padding: 1.5rem;
+        }
+
+        .panel-header {
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-label {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #86868b;
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .metric-change {
+            font-size: 0.8125rem;
+            color: #34c759;
+        }
+
+        .metric-change.negative {
+            color: #ff3b30;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: #f5f5f7;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+        }
+
+        /* System health */
+        .health-grid {
+            display: grid;
+            gap: 0.75rem;
+        }
+
+        .health-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem;
+            background: #f5f5f7;
+            border-radius: 8px;
+        }
+
+        .health-name {
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .health-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8125rem;
+            color: #34c759;
+        }
+
+        .health-status.warning {
+            color: #ff9500;
+        }
+
+        .health-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #d2d2d7;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #b1b1b6;
+        }
+    </style>
+</head>
+<body>
+    <!-- Top Navigation -->
+    <div class="topnav">
+        <div class="logo">
+            <div class="logo-icon">🏭</div>
+            <span>Vinzavod</span>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active">Dashboard</button>
+            <button class="nav-tab">Pipelines</button>
+            <button class="nav-tab">Agents</button>
+            <button class="nav-tab">Deployments</button>
+            <button class="nav-tab">Analytics</button>
+        </div>
+
+        <div class="user-menu">
+            <div class="status-indicator">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div class="main">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-section">
+                <div class="section-header">Active Pipelines</div>
+                <div class="pipeline-item active">
+                    <div class="pipeline-title">
+                        <span>🔄</span>
+                        <span>Auth Service Refactor</span>
+                    </div>
+                    <div class="pipeline-status">
+                        <span class="status-badge running">Running</span>
+                        <span>65%</span>
+                    </div>
+                </div>
+
+                <div class="pipeline-item">
+                    <div class="pipeline-title">
+                        <span>💳</span>
+                        <span>Payment Gateway</span>
+                    </div>
+                    <div class="pipeline-status">
+                        <span class="status-badge pending">Queued</span>
+                    </div>
+                </div>
+
+                <div class="pipeline-item">
+                    <div class="pipeline-title">
+                        <span>🗄️</span>
+                        <span>DB Migration Tool</span>
+                    </div>
+                    <div class="pipeline-status">
+                        <span class="status-badge pending">Review</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="section-header">Completed</div>
+                <div class="pipeline-item">
+                    <div class="pipeline-title">
+                        <span>🔐</span>
+                        <span>Security Audit</span>
+                    </div>
+                    <div class="pipeline-status">
+                        <span class="status-badge success">Success</span>
+                        <span>2d ago</span>
+                    </div>
+                </div>
+
+                <div class="pipeline-item">
+                    <div class="pipeline-title">
+                        <span>🧪</span>
+                        <span>API Test Suite</span>
+                    </div>
+                    <div class="pipeline-status">
+                        <span class="status-badge success">Success</span>
+                        <span>5d ago</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Content Area -->
+        <div class="content">
+            <div class="content-header">
+                <div class="content-title">Auth Service Refactor</div>
+                <div class="content-subtitle">JWT authentication implementation with backward compatibility</div>
+            </div>
+
+            <!-- Metrics Cards -->
+            <div class="cards-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Agents</div>
+                        <div class="card-icon" style="background: #e3f2fd; color: #1976d2;">🤖</div>
+                    </div>
+                    <div class="card-value">4/4</div>
+                    <div class="card-label">Online</div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Progress</div>
+                        <div class="card-icon" style="background: #f3e5f5; color: #7b1fa2;">📊</div>
+                    </div>
+                    <div class="card-value">65%</div>
+                    <div class="card-label">In Progress</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: 65%"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Tests</div>
+                        <div class="card-icon" style="background: #e8f5e9; color: #2e7d32;">✓</div>
+                    </div>
+                    <div class="card-value">24/24</div>
+                    <div class="card-label">Passed</div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">ETA</div>
+                        <div class="card-icon" style="background: #fff3e0; color: #f57c00;">⏱️</div>
+                    </div>
+                    <div class="card-value">2m 15s</div>
+                    <div class="card-label">Remaining</div>
+                </div>
+            </div>
+
+            <!-- Pipeline Visualization -->
+            <div class="pipeline-viz">
+                <div class="card-title">Pipeline Stages</div>
+                <div class="pipeline-stages">
+                    <div class="stage completed">
+                        <div class="stage-icon">✓</div>
+                        <div class="stage-label">Generation</div>
+                        <div class="stage-status">OpenHands + Codex</div>
+                    </div>
+                    <div class="stage-connector completed"></div>
+
+                    <div class="stage active">
+                        <div class="stage-icon">🔄</div>
+                        <div class="stage-label">Testing</div>
+                        <div class="stage-status">Kata Sandbox</div>
+                    </div>
+                    <div class="stage-connector"></div>
+
+                    <div class="stage">
+                        <div class="stage-icon">📝</div>
+                        <div class="stage-label">Review</div>
+                        <div class="stage-status">GitHub PR</div>
+                    </div>
+                    <div class="stage-connector"></div>
+
+                    <div class="stage">
+                        <div class="stage-icon">🚀</div>
+                        <div class="stage-label">Deploy</div>
+                        <div class="stage-status">OpenChoreo</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activity Log -->
+            <div class="activity-log">
+                <div class="log-header">Activity Log</div>
+                <div class="log-entries">
+                    <div class="log-entry">
+                        <div class="log-time">10:35</div>
+                        <div class="log-message">
+                            <span class="log-agent">KATA</span> Tests passed: 24/24 successful
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:34</div>
+                        <div class="log-message">
+                            <span class="log-agent">KATA</span> Security checks completed
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:33</div>
+                        <div class="log-message">
+                            <span class="log-agent">UI</span> login.html created (89 lines)
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:32</div>
+                        <div class="log-message">
+                            <span class="log-agent">SERVER</span> auth/middleware.py updated (67 lines)
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:31</div>
+                        <div class="log-message">
+                            <span class="log-agent">SERVER</span> auth/jwt_handler.py created (142 lines)
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:30</div>
+                        <div class="log-message">
+                            <span class="log-agent">ARCHITECT</span> API contract created (api_spec.json)
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:30</div>
+                        <div class="log-message">
+                            <span class="log-agent">SYSTEM</span> Starting task: auth-refactor-jwt
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:29</div>
+                        <div class="log-message">
+                            <span class="log-agent">SYSTEM</span> OpenChoreo connected
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:29</div>
+                        <div class="log-message">
+                            <span class="log-agent">SYSTEM</span> Kata sandbox ready
+                        </div>
+                    </div>
+                    <div class="log-entry">
+                        <div class="log-time">10:29</div>
+                        <div class="log-message">
+                            <span class="log-agent">SYSTEM</span> Codex 5.6 connected
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel -->
+        <div class="right-panel">
+            <div class="panel-header">System Status</div>
+
+            <div class="metric-group">
+                <div class="metric-label">Success Rate</div>
+                <div class="metric-value">92%</div>
+                <div class="metric-change">↑ 3% from last week</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 92%"></div>
+                </div>
+            </div>
+
+            <div class="metric-group">
+                <div class="metric-label">Avg Completion Time</div>
+                <div class="metric-value">4.2h</div>
+                <div class="metric-change">↓ 0.8h from last week</div>
+            </div>
+
+            <div class="metric-group">
+                <div class="metric-label">Tasks Today</div>
+                <div class="metric-value">12</div>
+                <div class="metric-change">3 active, 9 completed</div>
+            </div>
+
+            <div class="panel-header" style="margin-top: 2rem;">System Health</div>
+
+            <div class="health-grid">
+                <div class="health-item">
+                    <div class="health-name">Codex 5.6</div>
+                    <div class="health-status">
+                        <span class="health-dot"></span>
+                        <span>Connected</span>
+                    </div>
+                </div>
+
+                <div class="health-item">
+                    <div class="health-name">OpenHands</div>
+                    <div class="health-status">
+                        <span class="health-dot"></span>
+                        <span>Running</span>
+                    </div>
+                </div>
+
+                <div class="health-item">
+                    <div class="health-name">Kata Sandbox</div>
+                    <div class="health-status">
+                        <span class="health-dot"></span>
+                        <span>Ready</span>
+                    </div>
+                </div>
+
+                <div class="health-item">
+                    <div class="health-name">GitHub</div>
+                    <div class="health-status">
+                        <span class="health-dot"></span>
+                        <span>Connected</span>
+                    </div>
+                </div>
+
+                <div class="health-item">
+                    <div class="health-name">OpenChoreo</div>
+                    <div class="health-status">
+                        <span class="health-dot"></span>
+                        <span>Available</span>
+                    </div>
+                </div>
+
+                <div class="health-item">
+                    <div class="health-name">Postgres + PGVector</div>
+                    <div class="health-status">
+                        <span class="health-dot"></span>
+                        <span>Connected</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-header" style="margin-top: 2rem;">Resources</div>
+
+            <div class="metric-group">
+                <div class="metric-label">CPU Usage</div>
+                <div class="metric-value">45%</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 45%"></div>
+                </div>
+            </div>
+
+            <div class="metric-group">
+                <div class="metric-label">Memory</div>
+                <div class="metric-value">2.1 GB</div>
+                <div class="metric-change">/ 16 GB</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 13%"></div>
+                </div>
+            </div>
+
+            <div class="metric-group">
+                <div class="metric-label">Storage</div>
+                <div class="metric-value">850 GB</div>
+                <div class="metric-change">Free</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simulate real-time updates
+        setInterval(() => {
+            const logEntries = document.querySelector('.log-entries');
+            const messages = [
+                'KATA: Health check passed',
+                'SERVER: Processing request...',
+                'REVIEWER: Code quality validated',
+                'SYSTEM: Memory usage: 45%'
+            ];
+
+            if (Math.random() > 0.6) {
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                const time = new Date().toTimeString().substr(0, 5);
+                const msg = messages[Math.floor(Math.random() * messages.length)];
+                const [agent, text] = msg.split(': ');
+
+                entry.innerHTML = `
+                    <div class="log-time">${time}</div>
+                    <div class="log-message">
+                        <span class="log-agent">${agent}</span> ${text}
+                    </div>
+                `;
+
+                logEntries.insertBefore(entry, logEntries.firstChild);
+
+                // Keep only last 15 entries
+                while (logEntries.children.length > 15) {
+                    logEntries.removeChild(logEntries.lastChild);
+                }
+            }
+        }, 5000);
+    </script>
+</body>
+</html>
