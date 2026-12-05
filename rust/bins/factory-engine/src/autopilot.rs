@@ -283,9 +283,9 @@ pub fn router() -> axum::Router {
     axum::Router::new()
         .route("/api/autopilot/status", get(get_system_status))
         .route("/api/autopilot/tasks", post(create_task))
-        .route("/api/autopilot/tasks/:task_id", get(get_task_status))
-        .route("/api/openchoreo/:component/logs", get(get_component_logs))
-        .route("/api/openchoreo/:component/metrics", get(get_component_metrics))
-        .route("/api/openchoreo/:component/health", get(get_component_health))
+        .route("/api/autopilot/tasks/{task_id}", get(get_task_status))
+        .route("/api/openchoreo/{component}/logs", get(get_component_logs))
+        .route("/api/openchoreo/{component}/metrics", get(get_component_metrics))
+        .route("/api/openchoreo/{component}/health", get(get_component_health))
         .with_state(state)
 }
