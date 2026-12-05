@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f5">
+  <title>Контрольный центр винзавода</title>
+  <style>
+    @font-face {
+      font-family: 'Manrope';
+      src: url('manrope.ttf') format('truetype');
+      font-weight: 400 800;
+      font-display: swap;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --brand: #26d07c;
+      --brand-hover: #1fb869;
+      --bg: #f4f6f5;
+      --bg-card: #ffffff;
+      --bg-hover: #e8ebe9;
+      --text: #10231b;
+      --text-muted: #5d6f64;
+      --border: #d1d8d4;
+      --shadow: rgba(16, 35, 27, 0.08);
+      --radius: 12px;
+    }
+
+    body {
+      font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 1px 3px var(--shadow);
+    }
+
+    .header-content {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+
+    .brand-logo {
+      width: 24px;
+      height: 32px;
+      color: var(--brand);
+    }
+
+    .live-status {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--brand);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #10231b 0%, #1a3d2f 100%);
+      border-radius: var(--radius);
+      padding: 3rem;
+      margin-bottom: 2rem;
+      color: #f3f9f4;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -20%;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(38, 208, 124, 0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-kicker {
+      color: var(--brand);
+      font-size: 0.875rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+
+    .hero h1 {
+      font-size: 3rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 span {
+      color: var(--brand);
+    }
+
+    .hero-lead {
+      font-size: 1.25rem;
+      color: #b9d1c2;
+      max-width: 600px;
+      line-height: 1.6;
+    }
+
+    .systems-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .system-card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px var(--shadow);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .system-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(16, 35, 27, 0.12);
+    }
+
+    .system-card.available {
+      border-left: 4px solid var(--brand);
+    }
+
+    .system-card.unavailable {
+      border-left: 4px solid #e63946;
+      opacity: 0.7;
+    }
+
+    .system-icon {
+      font-size: 2rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .system-name {
+      font-weight: 700;
+      font-size: 1.125rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .system-status {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .pipeline-container {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      padding: 2rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px var(--shadow);
+      margin-bottom: 2rem;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .section-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .button {
+      background: var(--brand);
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      font-family: inherit;
+    }
+
+    .button:hover {
+      background: var(--brand-hover);
+      transform: translateY(-1px);
+    }
+
+    .button:active {
+      transform: translateY(0);
+    }
+
+    .button.outline {
+      background: transparent;
+      border: 2px solid var(--border);
+      color: var(--text);
+    }
+
+    .button.outline:hover {
+      background: var(--bg-hover);
+      border-color: var(--brand);
+    }
+
+    .workflow-steps {
+      display: flex;
+      gap: 1rem;
+      margin-top: 1.5rem;
+      list-style: none;
+    }
+
+    .workflow-step {
+      flex: 1;
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 1.5rem;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+
+    .workflow-step::after {
+      content: '→';
+      position: absolute;
+      right: -1.5rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--brand);
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .workflow-step:last-child::after {
+      display: none;
+    }
+
+    .step-number {
+      display: inline-block;
+      width: 32px;
+      height: 32px;
+      background: var(--brand);
+      color: white;
+      border-radius: 50%;
+      text-align: center;
+      line-height: 32px;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+    }
+
+    .step-title {
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .step-desc {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .agent-swarm {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+
+    .agent-card {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 1.25rem;
+      border: 2px solid var(--border);
+      transition: all 0.3s;
+    }
+
+    .agent-card.running {
+      border-color: var(--brand);
+      animation: glow 2s infinite;
+    }
+
+    .agent-card.done {
+      border-color: var(--brand);
+      background: rgba(38, 208, 124, 0.05);
+    }
+
+    .agent-card.failed {
+      border-color: #e63946;
+      background: rgba(230, 57, 70, 0.05);
+    }
+
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 0 0 rgba(38, 208, 124, 0); }
+      50% { box-shadow: 0 0 20px rgba(38, 208, 124, 0.3); }
+    }
+
+    .agent-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+    .agent-name {
+      font-weight: 700;
+      font-size: 1.125rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .badge.running {
+      background: rgba(38, 208, 124, 0.2);
+      color: #0d8a4f;
+    }
+
+    .badge.done {
+      background: rgba(38, 208, 124, 0.3);
+      color: #0d8a4f;
+    }
+
+    .badge.pending {
+      background: rgba(93, 111, 100, 0.2);
+      color: var(--text-muted);
+    }
+
+    .badge.failed {
+      background: rgba(230, 57, 70, 0.2);
+      color: #c92a2a;
+    }
+
+    .agent-files {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    .decisions-feed {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .decision-item {
+      background: var(--bg);
+      border-left: 3px solid var(--brand);
+      border-radius: 6px;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .decision-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+    }
+
+    .decision-point {
+      font-weight: 700;
+    }
+
+    .decision-action {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.75rem;
+      background: var(--brand);
+      color: white;
+      border-radius: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .decision-reason {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 0.75rem;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 1rem;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--brand);
+    }
+
+    textarea {
+      min-height: 150px;
+      resize: vertical;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: auto;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .pr-link {
+      display: block;
+      margin-top: 1rem;
+      padding: 1rem;
+      background: rgba(38, 208, 124, 0.1);
+      border: 2px solid var(--brand);
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+
+    .pr-link:hover {
+      background: rgba(38, 208, 124, 0.2);
+    }
+
+    @media (max-width: 768px) {
+      .hero h1 {
+        font-size: 2rem;
+      }
+
+      .workflow-steps {
+        flex-direction: column;
+      }
+
+      .workflow-step::after {
+        content: '↓';
+        right: auto;
+        top: auto;
+        bottom: -1.5rem;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="header-content">
+      <a class="brand" href="/">
+        <svg class="brand-logo" viewBox="0 0 24 32" fill="currentColor">
+          <path d="M9 1h6v3h-1v6.2c3.1 1.3 5 4.1 5 7.6V31H5V17.8c0-3.5 1.9-6.3 5-7.6V4H9z"/>
+        </svg>
+        <span>Винзавод</span>
+      </a>
+      <div class="live-status">
+        <div class="status-dot"></div>
+        <span id="connection">Контрольный центр</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <section class="hero">
+      <div class="hero-content">
+        <p class="hero-kicker">Контрольный центр винзавода</p>
+        <h1>Оркестратор полного цикла<br><span>автоматизации разработки</span></h1>
+        <p class="hero-lead">OpenHands + Codex → Kata sandbox → GitHub PR → OpenChoreo Deploy + Observability</p>
+      </div>
+    </section>
+
+    <div class="systems-grid" id="systemsStatus">
+      <div class="system-card unavailable">
+        <div class="system-icon">⏳</div>
+        <div class="system-name">OpenHands + Codex</div>
+        <div class="system-status">Загрузка...</div>
+      </div>
+      <div class="system-card unavailable">
+        <div class="system-icon">⏳</div>
+        <div class="system-name">Kata Sandbox</div>
+        <div class="system-status">Загрузка...</div>
+      </div>
+      <div class="system-card unavailable">
+        <div class="system-icon">⏳</div>
+        <div class="system-name">GitHub</div>
+        <div class="system-status">Загрузка...</div>
+      </div>
+      <div class="system-card unavailable">
+        <div class="system-icon">⏳</div>
+        <div class="system-name">OpenChoreo</div>
+        <div class="system-status">Загрузка...</div>
+      </div>
+    </div>
+
+    <div class="pipeline-container">
+      <div class="section-header">
+        <h2 class="section-title">Создать задачу</h2>
+      </div>
+
+      <form id="taskForm">
+        <div class="form-group">
+          <label for="title">Название</label>
+          <input type="text" id="title" placeholder="Простое веб-приложение" required>
+        </div>
+
+        <div class="form-group">
+          <label for="requirements">Требования</label>
+          <textarea id="requirements" placeholder="Создай Flask приложение с:&#10;- Endpoint '/' возвращает 'Hello'&#10;- Endpoint '/health' возвращает JSON статус" required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="autopilotLevel">Уровень автопилота</label>
+          <select id="autopilotLevel">
+            <option value="full">Full — полная автоматизация</option>
+            <option value="review_pause">Review Pause — пауза на ревью</option>
+            <option value="manual">Manual — ручной режим</option>
+          </select>
+        </div>
+
+        <div class="form-group checkbox-group">
+          <input type="checkbox" id="useSwarm" checked>
+          <label for="useSwarm">Использовать рой агентов (Architect → Server || UI → Reviewer)</label>
+        </div>
+
+        <div class="form-group checkbox-group">
+          <input type="checkbox" id="createPR" checked>
+          <label for="createPR">Создать PR на GitHub</label>
+        </div>
+
+        <div class="form-group checkbox-group">
+          <input type="checkbox" id="deploy" checked>
+          <label for="deploy">Деплой в OpenChoreo</label>
+        </div>
+
+        <button type="submit" class="button">🚀 Запустить автопилот</button>
+      </form>
+    </div>
+
+    <div class="pipeline-container hidden" id="progressSection">
+      <div class="section-header">
+        <h2 class="section-title">Прогресс выполнения</h2>
+        <button class="button outline" onclick="location.reload()">Обновить</button>
+      </div>
+
+      <div id="swarmSection" class="hidden">
+        <h3 style="margin-bottom: 1rem; font-weight: 700;">Рой агентов</h3>
+        <div class="agent-swarm" id="swarmAgents"></div>
+      </div>
+
+      <div id="decisionsSection" class="hidden" style="margin-top: 2rem;">
+        <h3 style="margin-bottom: 1rem; font-weight: 700;">Решения автопилота</h3>
+        <div class="decisions-feed" id="decisionsFeed"></div>
+      </div>
+
+      <div id="prSection" class="hidden">
+        <a href="#" target="_blank" class="pr-link" id="prLink">
+          🔗 Открыть PR на GitHub
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://127.0.0.1:8793/api/autopilot';
+    let currentTaskId = null;
+
+    // Load system status
+    async function loadSystemStatus() {
+      try {
+        const response = await fetch(`${API_BASE}/status`);
+        const status = await response.json();
+
+        const systems = [
+          { name: 'OpenHands + Codex', available: status.openhands, icon: '🤖' },
+          { name: 'Kata Sandbox', available: status.kata, icon: '🔒' },
+          { name: 'GitHub', available: status.github, icon: '📝' },
+          { name: 'OpenChoreo', available: status.openchoreo, icon: '🚀' }
+        ];
+
+        const container = document.getElementById('systemsStatus');
+        container.innerHTML = systems.map(sys => `
+          <div class="system-card ${sys.available ? 'available' : 'unavailable'}">
+            <div class="system-icon">${sys.icon}</div>
+            <div class="system-name">${sys.name}</div>
+            <div class="system-status">${sys.available ? 'Доступен' : 'Недоступен'}</div>
+          </div>
+        `).join('');
+      } catch (e) {
+        console.error('Failed to load system status:', e);
+      }
+    }
+
+    // Create task
+    document.getElementById('taskForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const taskData = {
+        title: document.getElementById('title').value,
+        requirements: document.getElementById('requirements').value,
+        autopilot_level: document.getElementById('autopilotLevel').value,
+        use_swarm: document.getElementById('useSwarm').checked,
+        create_pr: document.getElementById('createPR').checked,
+        deploy: document.getElementById('deploy').checked,
+      };
+
+      try {
+        const response = await fetch(`${API_BASE}/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(taskData)
+        });
+
+        const task = await response.json();
+        currentTaskId = task.task_id;
+
+        document.getElementById('progressSection').classList.remove('hidden');
+
+        if (taskData.use_swarm) {
+          document.getElementById('swarmSection').classList.remove('hidden');
+          mockSwarmProgress();
+        }
+      } catch (e) {
+        alert('Ошибка создания задачи: ' + e.message);
+      }
+    });
+
+    // Mock swarm progress for demo
+    function mockSwarmProgress() {
+      const agents = [
+        { role: 'Architect', status: 'done', files: ['api_contract.json'] },
+        { role: 'Server', status: 'running', files: [] },
+        { role: 'UI', status: 'running', files: [] },
+        { role: 'Reviewer', status: 'pending', files: [] }
+      ];
+
+      const container = document.getElementById('swarmAgents');
+      container.innerHTML = agents.map(agent => `
+        <div class="agent-card ${agent.status}">
+          <div class="agent-header">
+            <div class="agent-name">${agent.role}</div>
+            <span class="badge ${agent.status}">${agent.status}</span>
+          </div>
+          ${agent.files.length > 0 ? `<div class="agent-files">📄 ${agent.files.length} файлов создано</div>` : ''}
+        </div>
+      `).join('');
+
+      document.getElementById('decisionsSection').classList.remove('hidden');
+      document.getElementById('decisionsFeed').innerHTML = `
+        <div class="decision-item">
+          <div class="decision-header">
+            <span class="decision-point">generation</span>
+            <span class="decision-action">proceed</span>
+          </div>
+          <div class="decision-reason">Architect завершил проектирование API</div>
+        </div>
+      `;
+    }
+
+    // Initialize
+    loadSystemStatus();
+    setInterval(loadSystemStatus, 30000);
+  </script>
+</body>
+</html>
