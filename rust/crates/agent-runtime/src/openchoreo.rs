@@ -367,6 +367,234 @@ impl OpenChoreo {
 
         Ok(statuses)
     }
+
+    /// Get component logs (observability)
+    pub async fn get_component_logs(
+        &self,
+        component_name: &str,
+        environment: &Environment,
+        tail_lines: i32,
+    ) -> Result<Vec<LogEntry>> {
+        info!("Getting logs for {}/{}", component_name, environment.as_str());
+
+        // В продакшене это будет запрос к API OpenChoreo
+        // Пример: GET /api/v1/components/{component}/environments/{env}/logs
+
+        // Mock data для демо
+        Ok(vec![
+            LogEntry {
+                timestamp: chrono::Utc::now().to_rfc3339(),
+                level: LogLevel::Info,
+                message: format!("Application started in {} environment", environment.as_str()),
+                source: component_name.to_string(),
+            },
+            LogEntry {
+                timestamp: chrono::Utc::now().to_rfc3339(),
+                level: LogLevel::Info,
+                message: "Health check passed".to_string(),
+                source: component_name.to_string(),
+            },
+        ])
+    }
+
+    /// Get component metrics (observability)
+    pub async fn get_component_metrics(
+        &self,
+        component_name: &str,
+        environment: &Environment,
+    ) -> Result<ComponentMetrics> {
+        info!("Getting metrics for {}/{}", component_name, environment.as_str());
+
+        // В продакшене это будет запрос к Prometheus/Grafana через OpenChoreo API
+
+        Ok(ComponentMetrics {
+            component: component_name.to_string(),
+            environment: environment.clone(),
+            cpu_usage_percent: 25.5,
+            memory_usage_mb: 128.0,
+            request_rate_per_sec: 10.2,
+            error_rate_percent: 0.1,
+            p95_latency_ms: 45.0,
+            timestamp: chrono::Utc::now().to_rfc3339(),
+        })
+    }
+
+    /// Get distributed traces (observability)
+    pub async fn get_component_traces(
+        &self,
+        component_name: &str,
+        environment: &Environment,
+        limit: i32,
+    ) -> Result<Vec<TraceSpan>> {
+        info!("Getting traces for {}/{}", component_name, environment.as_str());
+
+        // В продакшене это будет запрос к Jaeger/Tempo через OpenChoreo API
+
+        Ok(vec![
+            TraceSpan {
+                trace_id: "trace-001".to_string(),
+                span_id: "span-001".to_string(),
+                operation: "HTTP GET /".to_string(),
+                duration_ms: 42.5,
+                status: "ok".to_string(),
+                tags: vec![
+                    ("http.method".to_string(), "GET".to_string()),
+                    ("http.status_code".to_string(), "200".to_string()),
+                ],
+            },
+        ])
+    }
+
+    /// Get active alerts (observability)
+    pub async fn get_component_alerts(
+        &self,
+        component_name: &str,
+        environment: &Environment,
+    ) -> Result<Vec<Alert>> {
+        info!("Getting alerts for {}/{}", component_name, environment.as_str());
+
+        // В продакшене это будет запрос к Alertmanager через OpenChoreo API
+
+        Ok(vec![])
+    }
+
+    /// Get component health status (observability)
+    pub async fn get_component_health(
+        &self,
+        component_name: &str,
+        environment: &Environment,
+    ) -> Result<HealthStatus> {
+        info!("Checking health for {}/{}", component_name, environment.as_str());
+
+        // Probe /health endpoint через OpenChoreo
+
+        Ok(HealthStatus {
+            healthy: true,
+            checks: vec![
+                HealthCheck {
+                    name: "http".to_string(),
+                    status: "passing".to_string(),
+                    message: "HTTP endpoint responding".to_string(),
+                },
+                HealthCheck {
+                    name: "database".to_string(),
+                    status: "passing".to_string(),
+                    message: "Database connection ok".to_string(),
+                },
+            ],
+            last_check: chrono::Utc::now().to_rfc3339(),
+        })
+    }
+
+    /// Get Cell Diagram (architecture visualization)
+    pub async fn get_cell_diagram(
+        &self,
+        project_name: &str,
+    ) -> Result<CellDiagram> {
+        info!("Getting cell diagram for project: {}", project_name);
+
+        // В продакшене это парсинг Cell Diagram из OpenChoreo
+
+        Ok(CellDiagram {
+            project: project_name.to_string(),
+            components: vec![],
+            dependencies: vec![],
+        })
+    }
+}
+
+// Observability data structures
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LogEntry {
+    pub timestamp: String,
+    pub level: LogLevel,
+    pub message: String,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogLevel {
+    Debug,
+    Info,
+    Warning,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComponentMetrics {
+    pub component: String,
+    pub environment: Environment,
+    pub cpu_usage_percent: f64,
+    pub memory_usage_mb: f64,
+    pub request_rate_per_sec: f64,
+    pub error_rate_percent: f64,
+    pub p95_latency_ms: f64,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TraceSpan {
+    pub trace_id: String,
+    pub span_id: String,
+    pub operation: String,
+    pub duration_ms: f64,
+    pub status: String,
+    pub tags: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Alert {
+    pub name: String,
+    pub severity: AlertSeverity,
+    pub message: String,
+    pub component: String,
+    pub environment: Environment,
+    pub fired_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AlertSeverity {
+    Critical,
+    Warning,
+    Info,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HealthStatus {
+    pub healthy: bool,
+    pub checks: Vec<HealthCheck>,
+    pub last_check: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HealthCheck {
+    pub name: String,
+    pub status: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CellDiagram {
+    pub project: String,
+    pub components: Vec<CellComponent>,
+    pub dependencies: Vec<CellDependency>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CellComponent {
+    pub name: String,
+    pub component_type: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CellDependency {
+    pub from: String,
+    pub to: String,
+    pub dependency_type: String,
+}
 }
 
 #[cfg(test)]

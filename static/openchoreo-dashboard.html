@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenChoreo Observability - Контрольный центр</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 1.5rem;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid #334155;
+        }
+
+        h1 {
+            color: #f1f5f9;
+            font-size: 1.75rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            font-size: 0.95rem;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid #334155;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-bottom: 3px solid transparent;
+            white-space: nowrap;
+        }
+
+        .tab:hover {
+            color: #e2e8f0;
+            background: rgba(255,255,255,0.05);
+        }
+
+        .tab.active {
+            color: #60a5fa;
+            border-bottom-color: #60a5fa;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-card {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 1.25rem;
+            border: 1px solid #334155;
+        }
+
+        .metric-label {
+            font-size: 0.875rem;
+            color: #94a3b8;
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #f1f5f9;
+        }
+
+        .metric-unit {
+            font-size: 1rem;
+            color: #64748b;
+            margin-left: 0.25rem;
+        }
+
+        .metric-trend {
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+        }
+
+        .metric-trend.up { color: #34d399; }
+        .metric-trend.down { color: #f87171; }
+
+        .panel {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid #334155;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 2px solid #334155;
+        }
+
+        .panel-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        .refresh-btn {
+            padding: 0.5rem 1rem;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .refresh-btn:hover {
+            background: #2563eb;
+        }
+
+        .log-viewer {
+            background: #0f172a;
+            border-radius: 6px;
+            padding: 1rem;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.875rem;
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid #334155;
+        }
+
+        .log-entry {
+            padding: 0.5rem;
+            border-left: 3px solid transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .log-entry.info { border-left-color: #3b82f6; }
+        .log-entry.warning { border-left-color: #f59e0b; }
+        .log-entry.error { border-left-color: #ef4444; }
+
+        .log-timestamp {
+            color: #64748b;
+            margin-right: 0.75rem;
+        }
+
+        .log-level {
+            display: inline-block;
+            padding: 0.125rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-right: 0.75rem;
+        }
+
+        .log-level.info { background: #1e3a8a; color: #93c5fd; }
+        .log-level.warning { background: #78350f; color: #fcd34d; }
+        .log-level.error { background: #7f1d1d; color: #fca5a5; }
+
+        .log-message {
+            color: #e2e8f0;
+        }
+
+        .chart-container {
+            background: #0f172a;
+            border-radius: 6px;
+            padding: 1.5rem;
+            border: 1px solid #334155;
+            margin-bottom: 1.5rem;
+        }
+
+        .chart-title {
+            font-size: 1rem;
+            color: #94a3b8;
+            margin-bottom: 1rem;
+        }
+
+        .chart-placeholder {
+            height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            border: 2px dashed #334155;
+            border-radius: 4px;
+        }
+
+        .traces-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .trace-item {
+            background: #0f172a;
+            border-radius: 6px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            border: 1px solid #334155;
+        }
+
+        .trace-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .trace-id {
+            font-family: monospace;
+            color: #60a5fa;
+            font-size: 0.875rem;
+        }
+
+        .trace-duration {
+            color: #34d399;
+            font-weight: 600;
+        }
+
+        .trace-operation {
+            color: #e2e8f0;
+            margin-bottom: 0.5rem;
+        }
+
+        .trace-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .trace-tag {
+            background: #334155;
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        .alerts-container {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .alert-card {
+            background: #0f172a;
+            border-radius: 6px;
+            padding: 1rem;
+            border-left: 4px solid;
+        }
+
+        .alert-card.critical { border-left-color: #ef4444; }
+        .alert-card.warning { border-left-color: #f59e0b; }
+        .alert-card.info { border-left-color: #3b82f6; }
+
+        .alert-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .alert-name {
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        .alert-severity {
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .alert-severity.critical { background: #7f1d1d; color: #fca5a5; }
+        .alert-severity.warning { background: #78350f; color: #fcd34d; }
+        .alert-severity.info { background: #1e3a8a; color: #93c5fd; }
+
+        .alert-message {
+            color: #94a3b8;
+            font-size: 0.875rem;
+        }
+
+        .health-checks {
+            display: grid;
+            gap: 0.75rem;
+        }
+
+        .health-check {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: #0f172a;
+            padding: 1rem;
+            border-radius: 6px;
+            border: 1px solid #334155;
+        }
+
+        .health-status {
+            font-size: 1.5rem;
+        }
+
+        .health-status.passing { color: #34d399; }
+        .health-status.failing { color: #ef4444; }
+
+        .health-info {
+            flex: 1;
+        }
+
+        .health-name {
+            font-weight: 600;
+            color: #f1f5f9;
+            margin-bottom: 0.25rem;
+        }
+
+        .health-message {
+            color: #64748b;
+            font-size: 0.875rem;
+        }
+
+        .env-selector {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .env-btn {
+            padding: 0.5rem 1rem;
+            background: #334155;
+            border: 2px solid #475569;
+            border-radius: 6px;
+            color: #e2e8f0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .env-btn:hover {
+            background: #475569;
+        }
+
+        .env-btn.active {
+            background: #3b82f6;
+            border-color: #3b82f6;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #64748b;
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 OpenChoreo Observability</h1>
+            <p class="subtitle">Мониторинг, логи, метрики и трассировка для приложений</p>
+        </header>
+
+        <div class="env-selector">
+            <button class="env-btn active" data-env="development">Development</button>
+            <button class="env-btn" data-env="staging">Staging</button>
+            <button class="env-btn" data-env="production">Production</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="overview">Обзор</button>
+            <button class="tab" data-tab="logs">Логи</button>
+            <button class="tab" data-tab="metrics">Метрики</button>
+            <button class="tab" data-tab="traces">Трассировка</button>
+            <button class="tab" data-tab="alerts">Алерты</button>
+            <button class="tab" data-tab="health">Health</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div class="tab-content active" data-content="overview">
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-label">CPU Usage</div>
+                    <div class="metric-value">25.5<span class="metric-unit">%</span></div>
+                    <div class="metric-trend up">↑ 2.3% от baseline</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Memory Usage</div>
+                    <div class="metric-value">128<span class="metric-unit">MB</span></div>
+                    <div class="metric-trend down">↓ 5.1 MB от baseline</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Request Rate</div>
+                    <div class="metric-value">10.2<span class="metric-unit">/s</span></div>
+                    <div class="metric-trend up">↑ 15% от baseline</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Error Rate</div>
+                    <div class="metric-value">0.1<span class="metric-unit">%</span></div>
+                    <div class="metric-trend down">↓ Улучшение</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">P95 Latency</div>
+                    <div class="metric-value">45<span class="metric-unit">ms</span></div>
+                    <div class="metric-trend down">↓ 3ms от baseline</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Active Pods</div>
+                    <div class="metric-value">1<span class="metric-unit">/1</span></div>
+                    <div class="metric-trend">✓ Healthy</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Последние логи</div>
+                    <button class="refresh-btn" onclick="refreshLogs()">🔄 Обновить</button>
+                </div>
+                <div class="log-viewer" id="quickLogs">
+                    <div class="log-entry info">
+                        <span class="log-timestamp">2026-12-05 22:30:15</span>
+                        <span class="log-level info">INFO</span>
+                        <span class="log-message">Application started successfully</span>
+                    </div>
+                    <div class="log-entry info">
+                        <span class="log-timestamp">2026-12-05 22:30:16</span>
+                        <span class="log-level info">INFO</span>
+                        <span class="log-message">Health check endpoint registered</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs Tab -->
+        <div class="tab-content" data-content="logs">
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Live Logs</div>
+                    <button class="refresh-btn" onclick="refreshLogs()">🔄 Auto-refresh</button>
+                </div>
+                <div class="log-viewer" id="fullLogs">
+                    <div class="log-entry info">
+                        <span class="log-timestamp">2026-12-05 22:30:45</span>
+                        <span class="log-level info">INFO</span>
+                        <span class="log-message">GET / - 200 OK (12ms)</span>
+                    </div>
+                    <div class="log-entry info">
+                        <span class="log-timestamp">2026-12-05 22:30:50</span>
+                        <span class="log-level info">INFO</span>
+                        <span class="log-message">GET /health - 200 OK (2ms)</span>
+                    </div>
+                    <div class="log-entry warning">
+                        <span class="log-timestamp">2026-12-05 22:31:00</span>
+                        <span class="log-level warning">WARNING</span>
+                        <span class="log-message">Slow query detected: 150ms</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metrics Tab -->
+        <div class="tab-content" data-content="metrics">
+            <div class="chart-container">
+                <div class="chart-title">CPU Usage (%)</div>
+                <div class="chart-placeholder">
+                    📈 График CPU за последний час<br>
+                    <small style="margin-top: 0.5rem; display: block;">Интеграция с Prometheus/Grafana</small>
+                </div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">Memory Usage (MB)</div>
+                <div class="chart-placeholder">
+                    📈 График памяти за последний час
+                </div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">Request Rate (requests/sec)</div>
+                <div class="chart-placeholder">
+                    📈 График запросов за последний час
+                </div>
+            </div>
+        </div>
+
+        <!-- Traces Tab -->
+        <div class="tab-content" data-content="traces">
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Distributed Traces</div>
+                    <button class="refresh-btn" onclick="refreshTraces()">🔄 Обновить</button>
+                </div>
+                <div class="traces-list" id="tracesList">
+                    <div class="trace-item">
+                        <div class="trace-header">
+                            <span class="trace-id">trace-abc123def456</span>
+                            <span class="trace-duration">42.5ms</span>
+                        </div>
+                        <div class="trace-operation">HTTP GET /</div>
+                        <div class="trace-tags">
+                            <span class="trace-tag">http.method: GET</span>
+                            <span class="trace-tag">http.status_code: 200</span>
+                            <span class="trace-tag">component: web</span>
+                        </div>
+                    </div>
+                    <div class="trace-item">
+                        <div class="trace-header">
+                            <span class="trace-id">trace-def456ghi789</span>
+                            <span class="trace-duration">156.2ms</span>
+                        </div>
+                        <div class="trace-operation">HTTP POST /api/data</div>
+                        <div class="trace-tags">
+                            <span class="trace-tag">http.method: POST</span>
+                            <span class="trace-tag">http.status_code: 201</span>
+                            <span class="trace-tag">db.query: INSERT</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts Tab -->
+        <div class="tab-content" data-content="alerts">
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Active Alerts</div>
+                    <button class="refresh-btn" onclick="refreshAlerts()">🔄 Обновить</button>
+                </div>
+                <div class="alerts-container" id="alertsContainer">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">✅</div>
+                        <div>Нет активных алертов</div>
+                        <div style="margin-top: 0.5rem; font-size: 0.875rem;">Все системы работают нормально</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Health Tab -->
+        <div class="tab-content" data-content="health">
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Health Checks</div>
+                    <button class="refresh-btn" onclick="refreshHealth()">🔄 Обновить</button>
+                </div>
+                <div class="health-checks" id="healthChecks">
+                    <div class="health-check">
+                        <div class="health-status passing">✓</div>
+                        <div class="health-info">
+                            <div class="health-name">HTTP Endpoint</div>
+                            <div class="health-message">Responding normally</div>
+                        </div>
+                    </div>
+                    <div class="health-check">
+                        <div class="health-status passing">✓</div>
+                        <div class="health-info">
+                            <div class="health-name">Database Connection</div>
+                            <div class="health-message">Connected to PostgreSQL</div>
+                        </div>
+                    </div>
+                    <div class="health-check">
+                        <div class="health-status passing">✓</div>
+                        <div class="health-info">
+                            <div class="health-name">Pod Resources</div>
+                            <div class="health-message">CPU and memory within limits</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8793/api/openchoreo';
+        let currentEnv = 'development';
+        let currentComponent = 'task-demo-001';
+
+        // Tab switching
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const tabName = tab.dataset.tab;
+
+                // Update tabs
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+
+                // Update content
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                document.querySelector(`[data-content="${tabName}"]`).classList.add('active');
+            });
+        });
+
+        // Environment switching
+        document.querySelectorAll('.env-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentEnv = btn.dataset.env;
+
+                document.querySelectorAll('.env-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                refreshAll();
+            });
+        });
+
+        // Refresh functions
+        async function refreshLogs() {
+            try {
+                const response = await fetch(`${API_BASE}/${currentComponent}/logs?env=${currentEnv}`);
+                const logs = await response.json();
+                // Update logs display
+            } catch (e) {
+                console.error('Failed to refresh logs:', e);
+            }
+        }
+
+        async function refreshTraces() {
+            try {
+                const response = await fetch(`${API_BASE}/${currentComponent}/traces?env=${currentEnv}`);
+                const traces = await response.json();
+                // Update traces display
+            } catch (e) {
+                console.error('Failed to refresh traces:', e);
+            }
+        }
+
+        async function refreshAlerts() {
+            try {
+                const response = await fetch(`${API_BASE}/${currentComponent}/alerts?env=${currentEnv}`);
+                const alerts = await response.json();
+                // Update alerts display
+            } catch (e) {
+                console.error('Failed to refresh alerts:', e);
+            }
+        }
+
+        async function refreshHealth() {
+            try {
+                const response = await fetch(`${API_BASE}/${currentComponent}/health?env=${currentEnv}`);
+                const health = await response.json();
+                // Update health display
+            } catch (e) {
+                console.error('Failed to refresh health:', e);
+            }
+        }
+
+        function refreshAll() {
+            refreshLogs();
+            refreshTraces();
+            refreshAlerts();
+            refreshHealth();
+        }
+
+        // Auto-refresh every 10 seconds
+        setInterval(refreshAll, 10000);
+
+        // Initial load
+        refreshAll();
+    </script>
+</body>
+</html>
