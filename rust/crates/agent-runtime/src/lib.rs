@@ -1,17 +1,18 @@
 //! Agent runtime integration for vinzavod control center
 //!
-//! Provides:
-//! - OpenHands SDK integration
-//! - Codex autopilot orchestration
-//! - Kata agent sandbox via kubernetes-sigs/agent-sandbox
-//! - GitHub automation
-//! - OpenChoreo deployment
+//! Контрольный центр винзавода - обертка и оркестратор полного пайплайна:
+//! - OpenHands + Codex (монолитный режим или рой агентов)
+//! - Kata sandbox (запуск, тестирование, проверки безопасности)
+//! - GitHub automation (branch, commit, PR, merge)
+//! - OpenChoreo deployment (dev → staging → production)
 
 pub mod codex;
 pub mod github;
 pub mod kata;
 pub mod openchoreo;
 pub mod openhands;
+pub mod orchestrator;
+pub mod swarm;
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;

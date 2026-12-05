@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Контрольный центр винзавода</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #1a202c;
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: #718096;
+            font-size: 1rem;
+        }
+
+        .systems-status {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .status-card {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .status-card.available { border-left: 4px solid #48bb78; }
+        .status-card.unavailable { border-left: 4px solid #f56565; }
+
+        .status-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-name {
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 0.25rem;
+        }
+
+        .status-label {
+            font-size: 0.875rem;
+            color: #718096;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content { grid-template-columns: 1fr; }
+        }
+
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .panel h2 {
+            color: #1a202c;
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 0.5rem;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            min-height: 150px;
+            font-family: inherit;
+            resize: vertical;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .swarm-container {
+            margin-top: 2rem;
+        }
+
+        .agent-card {
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-left: 4px solid #cbd5e0;
+        }
+
+        .agent-card.pending { border-left-color: #cbd5e0; }
+        .agent-card.running { border-left-color: #4299e1; animation: pulse 2s infinite; }
+        .agent-card.done { border-left-color: #48bb78; }
+        .agent-card.failed { border-left-color: #f56565; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .agent-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .agent-name {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .agent-status {
+            font-size: 0.875rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+
+        .agent-status.pending { background: #e2e8f0; color: #4a5568; }
+        .agent-status.running { background: #bee3f8; color: #2c5282; }
+        .agent-status.done { background: #c6f6d5; color: #22543d; }
+        .agent-status.failed { background: #fed7d7; color: #742a2a; }
+
+        .agent-files {
+            font-size: 0.875rem;
+            color: #718096;
+            margin-top: 0.5rem;
+        }
+
+        .decisions-feed {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .decision-item {
+            background: #f7fafc;
+            border-radius: 6px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            border-left: 3px solid #667eea;
+        }
+
+        .decision-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .decision-point {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .decision-action {
+            font-size: 0.875rem;
+            padding: 0.25rem 0.75rem;
+            background: #667eea;
+            color: white;
+            border-radius: 12px;
+        }
+
+        .decision-reason {
+            font-size: 0.875rem;
+            color: #4a5568;
+        }
+
+        .deployment-status {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .env-card {
+            background: #f7fafc;
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .env-name {
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 0.5rem;
+        }
+
+        .env-status {
+            font-size: 1.5rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .env-pods {
+            font-size: 0.875rem;
+            color: #718096;
+        }
+
+        .hidden { display: none; }
+
+        .pr-link {
+            display: block;
+            margin-top: 1rem;
+            padding: 0.75rem;
+            background: #ebf8ff;
+            border-radius: 6px;
+            color: #2c5282;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .pr-link:hover {
+            background: #bee3f8;
+        }
+
+        .progress-summary {
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏭 Контрольный центр винзавода</h1>
+            <p class="subtitle">Автоматизация полного цикла: OpenHands + Codex → Kata sandbox → GitHub → OpenChoreo</p>
+        </header>
+
+        <div class="systems-status" id="systemsStatus">
+            <div class="status-card unavailable">
+                <div class="status-icon">⏳</div>
+                <div class="status-name">OpenHands + Codex</div>
+                <div class="status-label">Загрузка...</div>
+            </div>
+            <div class="status-card unavailable">
+                <div class="status-icon">⏳</div>
+                <div class="status-name">GitHub</div>
+                <div class="status-label">Загрузка...</div>
+            </div>
+            <div class="status-card unavailable">
+                <div class="status-icon">⏳</div>
+                <div class="status-name">Kata Sandbox</div>
+                <div class="status-label">Загрузка...</div>
+            </div>
+            <div class="status-card unavailable">
+                <div class="status-icon">⏳</div>
+                <div class="status-name">OpenChoreo</div>
+                <div class="status-label">Загрузка...</div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="panel">
+                <h2>Создать задачу</h2>
+                <form id="taskForm">
+                    <div class="form-group">
+                        <label for="title">Название</label>
+                        <input type="text" id="title" placeholder="Простое веб-приложение" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="requirements">Требования</label>
+                        <textarea id="requirements" placeholder="Создай Flask приложение с:&#10;- Endpoint '/' возвращает 'Hello'&#10;- Endpoint '/health' возвращает JSON статус&#10;- Используй только стандартную библиотеку" required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="autopilotLevel">Уровень автопилота</label>
+                        <select id="autopilotLevel">
+                            <option value="full">Full - полная автоматизация</option>
+                            <option value="review_pause">Review Pause - пауза на ревью</option>
+                            <option value="manual">Manual - ручной режим</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="useSw arm" checked>
+                            Использовать рой агентов (Architect → Server → UI → Reviewer)
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="createPR" checked>
+                            Создать PR на GitHub
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="deploy" checked>
+                            Деплой в OpenChoreo
+                        </label>
+                    </div>
+
+                    <button type="submit">🚀 Запустить автопилот</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h2>Прогресс выполнения</h2>
+
+                <div id="progressSection" class="hidden">
+                    <div class="progress-summary">
+                        <div>Задача: <strong id="taskId">-</strong></div>
+                        <div>Фаза: <strong id="currentPhase">-</strong></div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div id="swarmSection" class="swarm-container hidden">
+                        <h3 style="margin-bottom: 1rem;">Рой агентов</h3>
+                        <div id="swarmAgents"></div>
+                    </div>
+
+                    <div id="decisionsSection" class="hidden">
+                        <h3 style="margin-bottom: 1rem;">Решения автопилота</h3>
+                        <div class="decisions-feed" id="decisionsFeed"></div>
+                    </div>
+
+                    <div id="prSection" class="hidden">
+                        <a href="#" target="_blank" class="pr-link" id="prLink">
+                            🔗 Открыть PR на GitHub
+                        </a>
+                    </div>
+
+                    <div id="deploymentSection" class="hidden">
+                        <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">Деплой в OpenChoreo</h3>
+                        <div class="deployment-status" id="deploymentStatus"></div>
+                    </div>
+                </div>
+
+                <div id="initialState">
+                    <p style="text-align: center; color: #718096; padding: 2rem;">
+                        Создайте задачу для начала работы
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8793/api/autopilot';
+        let currentTaskId = null;
+        let pollInterval = null;
+
+        // Load system status
+        async function loadSystemStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/status`);
+                const status = await response.json();
+
+                updateSystemCard(0, 'OpenHands + Codex', status.openhands);
+                updateSystemCard(1, 'GitHub', status.github);
+                updateSystemCard(2, 'Kata Sandbox', status.kata);
+                updateSystemCard(3, 'OpenChoreo', status.openchoreo);
+            } catch (e) {
+                console.error('Failed to load system status:', e);
+            }
+        }
+
+        function updateSystemCard(index, name, available) {
+            const cards = document.querySelectorAll('.status-card');
+            const card = cards[index];
+
+            card.className = `status-card ${available ? 'available' : 'unavailable'}`;
+            card.querySelector('.status-icon').textContent = available ? '✅' : '❌';
+            card.querySelector('.status-name').textContent = name;
+            card.querySelector('.status-label').textContent = available ? 'Доступен' : 'Недоступен';
+        }
+
+        // Create task
+        document.getElementById('taskForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const taskData = {
+                title: document.getElementById('title').value,
+                requirements: document.getElementById('requirements').value,
+                autopilot_level: document.getElementById('autopilotLevel').value,
+                use_swarm: document.getElementById('useSwarm').checked,
+                create_pr: document.getElementById('createPR').checked,
+                deploy: document.getElementById('deploy').checked,
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/tasks`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(taskData)
+                });
+
+                const task = await response.json();
+                currentTaskId = task.task_id;
+
+                document.getElementById('initialState').classList.add('hidden');
+                document.getElementById('progressSection').classList.remove('hidden');
+                document.getElementById('taskId').textContent = currentTaskId;
+
+                if (taskData.use_swarm) {
+                    document.getElementById('swarmSection').classList.remove('hidden');
+                }
+
+                startPolling();
+            } catch (e) {
+                alert('Ошибка создания задачи: ' + e.message);
+            }
+        });
+
+        // Poll task status
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+
+            pollInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`${API_BASE}/tasks/${currentTaskId}`);
+                    const status = await response.json();
+
+                    updateProgress(status);
+
+                    if (status.success !== null) {
+                        clearInterval(pollInterval);
+                        showCompletion(status);
+                    }
+                } catch (e) {
+                    console.error('Poll error:', e);
+                }
+            }, 2000);
+        }
+
+        function updateProgress(status) {
+            document.getElementById('currentPhase').textContent = status.phase || 'Запуск';
+
+            const progress = calculateProgress(status);
+            document.getElementById('progressFill').style.width = progress + '%';
+
+            if (status.swarm_context) {
+                updateSwarm(status.swarm_context);
+            }
+
+            if (status.decisions && status.decisions.length > 0) {
+                document.getElementById('decisionsSection').classList.remove('hidden');
+                updateDecisions(status.decisions);
+            }
+
+            if (status.pr_url) {
+                document.getElementById('prSection').classList.remove('hidden');
+                document.getElementById('prLink').href = status.pr_url;
+            }
+
+            if (status.deployment) {
+                document.getElementById('deploymentSection').classList.remove('hidden');
+                updateDeployment(status.deployment);
+            }
+        }
+
+        function calculateProgress(status) {
+            const phases = ['pending', 'generation', 'validation', 'github', 'deployment', 'done'];
+            const currentIndex = phases.indexOf(status.phase);
+            return currentIndex >= 0 ? ((currentIndex + 1) / phases.length * 100) : 0;
+        }
+
+        function updateSwarm(swarmContext) {
+            const container = document.getElementById('swarmAgents');
+            container.innerHTML = swarmContext.agents.map(agent => `
+                <div class="agent-card ${agent.status}">
+                    <div class="agent-header">
+                        <span class="agent-name">${getAgentDisplayName(agent.role)}</span>
+                        <span class="agent-status ${agent.status}">${getStatusText(agent.status)}</span>
+                    </div>
+                    ${agent.files && agent.files.length > 0 ? `
+                        <div class="agent-files">📄 ${agent.files.length} файлов создано</div>
+                    ` : ''}
+                    ${agent.error ? `
+                        <div class="agent-files" style="color: #e53e3e;">❌ ${agent.error}</div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        function getAgentDisplayName(role) {
+            const names = {
+                'architect': 'Архитектор',
+                'server': 'Сервер',
+                'ui': 'Интерфейс',
+                'reviewer': 'Ревьюер',
+                'devops': 'DevOps'
+            };
+            return names[role] || role;
+        }
+
+        function getStatusText(status) {
+            const texts = {
+                'pending': 'Ожидание',
+                'running': 'Выполняется',
+                'done': 'Готово',
+                'failed': 'Ошибка'
+            };
+            return texts[status] || status;
+        }
+
+        function updateDecisions(decisions) {
+            const feed = document.getElementById('decisionsFeed');
+            feed.innerHTML = decisions.slice().reverse().map(decision => `
+                <div class="decision-item">
+                    <div class="decision-header">
+                        <span class="decision-point">${decision.point}</span>
+                        <span class="decision-action">${decision.action}</span>
+                    </div>
+                    <div class="decision-reason">${decision.reason}</div>
+                </div>
+            `).join('');
+        }
+
+        function updateDeployment(deployment) {
+            const container = document.getElementById('deploymentStatus');
+            container.innerHTML = deployment.environments.map(env => `
+                <div class="env-card">
+                    <div class="env-name">${env.environment}</div>
+                    <div class="env-status">${env.ready ? '✅' : '⏳'}</div>
+                    <div class="env-pods">${env.pods_ready}/${env.pods_total} pods</div>
+                </div>
+            `).join('');
+        }
+
+        function showCompletion(status) {
+            const phase = status.success ? 'Выполнено успешно!' : 'Завершено с ошибкой';
+            document.getElementById('currentPhase').textContent = phase;
+            document.getElementById('progressFill').style.width = '100%';
+        }
+
+        // Initialize
+        loadSystemStatus();
+        setInterval(loadSystemStatus, 30000); // Refresh every 30s
+    </script>
+</body>
+</html>
