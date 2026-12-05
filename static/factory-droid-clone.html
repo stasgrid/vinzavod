@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Винзавод — Droids</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+            background: #0a0a0a;
+            color: #e5e5e5;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar - как у Factory Desktop */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 320px;
+            background: #111;
+            border-right: 1px solid #1a1a1a;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 1.25rem 1rem;
+            border-bottom: 1px solid #1a1a1a;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .new-droid-btn {
+            margin-left: auto;
+            padding: 0.5rem 1rem;
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .new-droid-btn:hover {
+            background: #1d4ed8;
+        }
+
+        /* Sessions list */
+        .sessions {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+
+        .session {
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            background: #0a0a0a;
+            border: 1px solid #1a1a1a;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .session:hover {
+            background: #131313;
+            border-color: #2a2a2a;
+        }
+
+        .session.active {
+            background: #131313;
+            border-color: #2563eb;
+        }
+
+        .session-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .session-icon {
+            font-size: 1.25rem;
+            margin-top: 0.1rem;
+        }
+
+        .session-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .session-title {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #e5e5e5;
+            margin-bottom: 0.25rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .session-status {
+            font-size: 0.75rem;
+            color: #737373;
+        }
+
+        .session-status.running {
+            color: #3b82f6;
+        }
+
+        .session-status.done {
+            color: #10b981;
+        }
+
+        .session-progress {
+            height: 2px;
+            background: #1a1a1a;
+            border-radius: 1px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+
+        .session-progress-bar {
+            height: 100%;
+            background: #3b82f6;
+            transition: width 0.3s;
+        }
+
+        /* Main content area */
+        .main {
+            margin-left: 320px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: #0a0a0a;
+        }
+
+        /* Top bar */
+        .topbar {
+            height: 60px;
+            border-bottom: 1px solid #1a1a1a;
+            display: flex;
+            align-items: center;
+            padding: 0 1.5rem;
+            gap: 1rem;
+        }
+
+        .breadcrumb {
+            font-size: 0.875rem;
+            color: #737373;
+        }
+
+        .breadcrumb span {
+            color: #e5e5e5;
+        }
+
+        .topbar-actions {
+            margin-left: auto;
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn-icon {
+            width: 36px;
+            height: 36px;
+            background: transparent;
+            border: 1px solid #1a1a1a;
+            border-radius: 6px;
+            color: #737373;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .btn-icon:hover {
+            background: #131313;
+            border-color: #2a2a2a;
+            color: #e5e5e5;
+        }
+
+        /* Content area - split view */
+        .content {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            overflow: hidden;
+        }
+
+        /* Left: conversation */
+        .conversation {
+            overflow-y: auto;
+            padding: 2rem;
+        }
+
+        .message {
+            margin-bottom: 2rem;
+        }
+
+        .message-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .message-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: #1a1a1a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+
+        .message-avatar.user {
+            background: #2563eb20;
+            color: #3b82f6;
+        }
+
+        .message-avatar.droid {
+            background: #10b98120;
+            color: #10b981;
+        }
+
+        .message-name {
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .message-time {
+            font-size: 0.75rem;
+            color: #737373;
+            margin-left: auto;
+        }
+
+        .message-content {
+            padding-left: 2.5rem;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            color: #d4d4d4;
+        }
+
+        /* Right: preview panel */
+        .preview {
+            border-left: 1px solid #1a1a1a;
+            background: #0d0d0d;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid #1a1a1a;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .preview-title {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #e5e5e5;
+        }
+
+        .preview-tabs {
+            display: flex;
+            gap: 0.25rem;
+            margin-left: auto;
+        }
+
+        .preview-tab {
+            padding: 0.375rem 0.75rem;
+            font-size: 0.75rem;
+            background: transparent;
+            border: none;
+            color: #737373;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .preview-tab.active {
+            background: #1a1a1a;
+            color: #e5e5e5;
+        }
+
+        .preview-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        .file-tree {
+            font-size: 0.8125rem;
+        }
+
+        .file-item {
+            padding: 0.5rem 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .file-item:hover {
+            background: #1a1a1a;
+        }
+
+        .file-item.active {
+            background: #1a1a1a;
+            color: #3b82f6;
+        }
+
+        .file-icon {
+            font-size: 0.875rem;
+        }
+
+        .diff-view {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.8125rem;
+            line-height: 1.5;
+        }
+
+        .diff-line {
+            padding: 0.125rem 0.5rem;
+            white-space: pre;
+        }
+
+        .diff-line.added {
+            background: #10b98110;
+            color: #10b981;
+        }
+
+        .diff-line.removed {
+            background: #ef444410;
+            color: #ef4444;
+        }
+
+        /* Input area */
+        .input-area {
+            border-top: 1px solid #1a1a1a;
+            padding: 1rem 1.5rem;
+            background: #0d0d0d;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 0.75rem;
+            align-items: flex-end;
+        }
+
+        .input-box {
+            flex: 1;
+            background: #0a0a0a;
+            border: 1px solid #1a1a1a;
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            color: #e5e5e5;
+            font-size: 0.875rem;
+            font-family: inherit;
+            resize: none;
+            max-height: 120px;
+            transition: border-color 0.2s;
+        }
+
+        .input-box:focus {
+            outline: none;
+            border-color: #2563eb;
+        }
+
+        .send-btn {
+            padding: 0.75rem 1.5rem;
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .send-btn:hover {
+            background: #1d4ed8;
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar with sessions -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">🏭</div>
+            <button class="new-droid-btn">New Droid</button>
+        </div>
+
+        <div class="sessions">
+            <div class="session active">
+                <div class="session-header">
+                    <span class="session-icon">🤖</span>
+                    <div class="session-info">
+                        <div class="session-title">Auth Service Refactor</div>
+                        <div class="session-status running">Implementing changes...</div>
+                    </div>
+                </div>
+                <div class="session-progress">
+                    <div class="session-progress-bar" style="width: 65%"></div>
+                </div>
+            </div>
+
+            <div class="session">
+                <div class="session-header">
+                    <span class="session-icon">✅</span>
+                    <div class="session-info">
+                        <div class="session-title">Payment Gateway Integration</div>
+                        <div class="session-status done">Completed • 4h 12m</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="session">
+                <div class="session-header">
+                    <span class="session-icon">📋</span>
+                    <div class="session-info">
+                        <div class="session-title">Database Migration Tool</div>
+                        <div class="session-status">Waiting for approval</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="session">
+                <div class="session-header">
+                    <span class="session-icon">🔒</span>
+                    <div class="session-info">
+                        <div class="session-title">Security Audit Fixes</div>
+                        <div class="session-status done">Completed • 2d ago</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="main">
+        <div class="topbar">
+            <div class="breadcrumb">
+                Droids / <span>Auth Service Refactor</span>
+            </div>
+            <div class="topbar-actions">
+                <button class="btn-icon">⚙️</button>
+                <button class="btn-icon">📊</button>
+                <button class="btn-icon">🔍</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- Conversation -->
+            <div class="conversation">
+                <div class="message">
+                    <div class="message-header">
+                        <div class="message-avatar user">👤</div>
+                        <div class="message-name">You</div>
+                        <div class="message-time">10:30 AM</div>
+                    </div>
+                    <div class="message-content">
+                        Refactor authentication service to use JWT tokens instead of sessions. Keep backwards compatibility for 2 weeks.
+                    </div>
+                </div>
+
+                <div class="message">
+                    <div class="message-header">
+                        <div class="message-avatar droid">🤖</div>
+                        <div class="message-name">Droid</div>
+                        <div class="message-time">10:30 AM</div>
+                    </div>
+                    <div class="message-content">
+                        I'll refactor the auth service to JWT while maintaining session compatibility. Here's my plan:<br><br>
+                        1. Add JWT generation/validation middleware<br>
+                        2. Update login endpoint to issue both session + JWT<br>
+                        3. Add JWT verification to protected routes<br>
+                        4. Keep session validation as fallback<br>
+                        5. Add migration guide for clients<br><br>
+                        Starting implementation...
+                    </div>
+                </div>
+
+                <div class="message">
+                    <div class="message-header">
+                        <div class="message-avatar droid">🤖</div>
+                        <div class="message-name">Droid</div>
+                        <div class="message-time">10:35 AM</div>
+                    </div>
+                    <div class="message-content">
+                        ✅ Created <code>auth/jwt_handler.py</code> with token generation<br>
+                        ✅ Updated <code>auth/middleware.py</code> to check both methods<br>
+                        ✅ Modified <code>routes/login.py</code> to issue JWT + session<br>
+                        🔄 Running tests...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview panel -->
+            <div class="preview">
+                <div class="preview-header">
+                    <span class="preview-title">Changes</span>
+                    <div class="preview-tabs">
+                        <button class="preview-tab active">Files</button>
+                        <button class="preview-tab">Diff</button>
+                        <button class="preview-tab">Tests</button>
+                    </div>
+                </div>
+
+                <div class="preview-content">
+                    <div class="file-tree">
+                        <div class="file-item active">
+                            <span class="file-icon">📄</span>
+                            <span>auth/jwt_handler.py</span>
+                        </div>
+                        <div class="file-item">
+                            <span class="file-icon">📄</span>
+                            <span>auth/middleware.py</span>
+                        </div>
+                        <div class="file-item">
+                            <span class="file-icon">📄</span>
+                            <span>routes/login.py</span>
+                        </div>
+                        <div class="file-item">
+                            <span class="file-icon">📄</span>
+                            <span>tests/test_jwt_auth.py</span>
+                        </div>
+                        <div class="file-item">
+                            <span class="file-icon">📋</span>
+                            <span>MIGRATION.md</span>
+                        </div>
+                    </div>
+
+                    <div class="diff-view" style="margin-top: 1rem;">
+                        <div class="diff-line added">+ def generate_jwt_token(user_id: str, expires_in: int = 3600):</div>
+                        <div class="diff-line added">+     payload = {</div>
+                        <div class="diff-line added">+         'user_id': user_id,</div>
+                        <div class="diff-line added">+         'exp': datetime.utcnow() + timedelta(seconds=expires_in)</div>
+                        <div class="diff-line added">+     }</div>
+                        <div class="diff-line added">+     return jwt.encode(payload, SECRET_KEY, algorithm='HS256')</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div class="input-area">
+            <div class="input-wrapper">
+                <textarea class="input-box" placeholder="Tell Droid what to do..." rows="1"></textarea>
+                <button class="send-btn">Send</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
