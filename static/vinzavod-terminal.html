@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ВИНЗАВОД</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #26d07c;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Scanlines эффект */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .container {
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            grid-template-rows: 50px 1fr 60px;
+            gap: 1px;
+            background: #0f0f0f;
+        }
+
+        /* Header */
+        .header {
+            grid-column: 1 / -1;
+            background: #000;
+            border-bottom: 2px solid #26d07c;
+            display: flex;
+            align-items: center;
+            padding: 0 1.5rem;
+            font-size: 1.25rem;
+            font-weight: bold;
+            letter-spacing: 0.2em;
+        }
+
+        .header::before {
+            content: '█';
+            color: #26d07c;
+            margin-right: 0.75rem;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: #000;
+            border-right: 1px solid #1a1a1a;
+            overflow-y: auto;
+            padding: 1rem 0;
+        }
+
+        .sidebar-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .section-title {
+            padding: 0.5rem 1rem;
+            font-size: 0.75rem;
+            color: #666;
+            letter-spacing: 0.1em;
+            border-left: 2px solid #26d07c;
+            margin-bottom: 0.5rem;
+        }
+
+        .task-item {
+            padding: 0.75rem 1rem;
+            border-left: 3px solid transparent;
+            cursor: pointer;
+            transition: all 0.1s;
+            font-size: 0.875rem;
+        }
+
+        .task-item:hover {
+            background: #0f0f0f;
+            border-left-color: #26d07c;
+        }
+
+        .task-item.active {
+            background: #0a1410;
+            border-left-color: #26d07c;
+        }
+
+        .task-status {
+            font-size: 0.75rem;
+            color: #666;
+            margin-top: 0.25rem;
+        }
+
+        .task-status.running {
+            color: #26d07c;
+        }
+
+        .task-progress {
+            height: 2px;
+            background: #1a1a1a;
+            margin-top: 0.5rem;
+        }
+
+        .task-progress-fill {
+            height: 100%;
+            background: #26d07c;
+            transition: width 0.3s;
+        }
+
+        /* Main content */
+        .main {
+            background: #000;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal {
+            flex: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            font-size: 0.875rem;
+            line-height: 1.6;
+        }
+
+        .terminal-line {
+            margin-bottom: 0.5rem;
+            font-family: 'Courier New', monospace;
+        }
+
+        .terminal-line::before {
+            content: '> ';
+            color: #26d07c;
+        }
+
+        .terminal-line.system {
+            color: #666;
+        }
+
+        .terminal-line.error {
+            color: #ff4444;
+        }
+
+        .terminal-line.success {
+            color: #26d07c;
+        }
+
+        .terminal-line.info {
+            color: #4499ff;
+        }
+
+        /* Stats bar */
+        .stats {
+            background: #000;
+            border-top: 1px solid #1a1a1a;
+            padding: 0.75rem 1rem;
+            display: flex;
+            gap: 2rem;
+            font-size: 0.75rem;
+        }
+
+        .stat {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .stat-label {
+            color: #666;
+        }
+
+        .stat-value {
+            color: #26d07c;
+            font-weight: bold;
+        }
+
+        /* Command bar */
+        .command-bar {
+            grid-column: 1 / -1;
+            background: #000;
+            border-top: 2px solid #26d07c;
+            display: flex;
+            align-items: center;
+            padding: 0 1.5rem;
+            gap: 0.75rem;
+        }
+
+        .command-prompt {
+            color: #26d07c;
+            font-weight: bold;
+        }
+
+        .command-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #26d07c;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+            outline: none;
+        }
+
+        .command-input::placeholder {
+            color: #333;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #000;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #1a1a1a;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #26d07c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            ВИНЗАВОД :: CONTROL CENTER
+        </div>
+
+        <div class="sidebar">
+            <div class="sidebar-section">
+                <div class="section-title">АКТИВНЫЕ ЗАДАЧИ</div>
+                <div class="task-item active">
+                    <div>auth-refactor-jwt</div>
+                    <div class="task-status running">ВЫПОЛНЯЕТСЯ</div>
+                    <div class="task-progress">
+                        <div class="task-progress-fill" style="width: 60%"></div>
+                    </div>
+                </div>
+                <div class="task-item">
+                    <div>payment-gateway</div>
+                    <div class="task-status">ОЖИДАНИЕ</div>
+                </div>
+                <div class="task-item">
+                    <div>db-migration</div>
+                    <div class="task-status">ПАУЗА</div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="section-title">ЗАВЕРШЕННЫЕ</div>
+                <div class="task-item">
+                    <div>security-audit</div>
+                    <div class="task-status">ОК [2d]</div>
+                </div>
+                <div class="task-item">
+                    <div>api-tests</div>
+                    <div class="task-status">ОК [5d]</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main">
+            <div class="terminal" id="terminal">
+                <div class="terminal-line system">[SYSTEM] Контрольный центр винзавода v1.0</div>
+                <div class="terminal-line system">[SYSTEM] Инициализация агентов...</div>
+                <div class="terminal-line success">[OK] Codex 5.6 подключен</div>
+                <div class="terminal-line success">[OK] Kata sandbox готов</div>
+                <div class="terminal-line success">[OK] OpenChoreo доступен</div>
+                <div class="terminal-line system">[SYSTEM] Запуск задачи: auth-refactor-jwt</div>
+                <div class="terminal-line info">[ARCHITECT] Анализ требований...</div>
+                <div class="terminal-line info">[ARCHITECT] API контракт создан</div>
+                <div class="terminal-line info">[SERVER] Реализация backend...</div>
+                <div class="terminal-line success">[SERVER] auth/jwt_handler.py создан</div>
+                <div class="terminal-line success">[SERVER] auth/middleware.py обновлен</div>
+                <div class="terminal-line info">[UI] Создание интерфейса...</div>
+                <div class="terminal-line system">[SYSTEM] Прогресс: 60%</div>
+            </div>
+
+            <div class="stats">
+                <div class="stat">
+                    <span class="stat-label">АГЕНТЫ:</span>
+                    <span class="stat-value">4/4</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">ЗАДАЧ:</span>
+                    <span class="stat-value">12</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">УСПЕХ:</span>
+                    <span class="stat-value">92%</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">CPU:</span>
+                    <span class="stat-value">45%</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">MEM:</span>
+                    <span class="stat-value">2.1G</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="command-bar">
+            <span class="command-prompt">root@vinzavod:~#</span>
+            <input type="text" class="command-input" placeholder="введите команду..." autofocus>
+        </div>
+    </div>
+
+    <script>
+        // Auto-scroll terminal
+        const terminal = document.getElementById('terminal');
+        setInterval(() => {
+            terminal.scrollTop = terminal.scrollHeight;
+        }, 100);
+
+        // Command input
+        const input = document.querySelector('.command-input');
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const cmd = input.value.trim();
+                if (cmd) {
+                    const line = document.createElement('div');
+                    line.className = 'terminal-line';
+                    line.textContent = cmd;
+                    terminal.appendChild(line);
+
+                    const response = document.createElement('div');
+                    response.className = 'terminal-line system';
+                    response.textContent = `Команда "${cmd}" принята`;
+                    terminal.appendChild(response);
+
+                    input.value = '';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
