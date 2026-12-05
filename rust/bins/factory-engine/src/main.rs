@@ -97,7 +97,8 @@ async fn main() {
         .merge(workflows)
         .merge(factory_engine::process_map::router(data.clone()))
         .merge(factory_engine::delivery::router(data.clone(), egress))
-        .merge(factory_engine::templates::router(data.clone()).unwrap_or_else(|e| fatal(&e)));
+        .merge(factory_engine::templates::router(data.clone()).unwrap_or_else(|e| fatal(&e)))
+        .merge(factory_engine::autopilot::router());
     // The factory as an MCP server: tools route into the API assembled above.
     let mcp =
         factory_engine::mcp_server::router(data.clone(), app.clone()).unwrap_or_else(|e| fatal(&e));
