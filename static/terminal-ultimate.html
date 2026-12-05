@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ВИНЗАВОД :: TERMINAL v1.0</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.95; }
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        body {
+            font-family: 'Courier New', 'Courier', monospace;
+            background: #000;
+            color: #0f0;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* CRT эффекты */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background:
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 255, 0, 0.03),
+                    rgba(0, 255, 0, 0.03) 1px,
+                    transparent 1px,
+                    transparent 2px
+                );
+            pointer-events: none;
+            z-index: 1000;
+            animation: flicker 0.15s infinite;
+        }
+
+        /* Движущаяся линия сканирования */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: rgba(0, 255, 0, 0.1);
+            pointer-events: none;
+            z-index: 999;
+            animation: scanline 8s linear infinite;
+        }
+
+        .terminal {
+            height: 100vh;
+            padding: 20px;
+            overflow-y: auto;
+            background: radial-gradient(ellipse at center, #001100 0%, #000 100%);
+            text-shadow: 0 0 5px #0f0;
+        }
+
+        /* Boot sequence */
+        .boot {
+            color: #0a0;
+            line-height: 1.4;
+        }
+
+        .boot-line {
+            margin: 2px 0;
+        }
+
+        /* Header */
+        .header {
+            border: 2px solid #0f0;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+        }
+
+        .header h1 {
+            font-size: 2em;
+            letter-spacing: 0.3em;
+            margin-bottom: 5px;
+        }
+
+        .header .subtitle {
+            font-size: 0.9em;
+            color: #0a0;
+        }
+
+        /* Stats bar */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .stat {
+            border: 1px solid #0a0;
+            padding: 10px;
+            background: rgba(0, 255, 0, 0.05);
+        }
+
+        .stat-label {
+            color: #0a0;
+            font-size: 0.8em;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            margin-top: 5px;
+        }
+
+        /* Command output */
+        .output {
+            margin-bottom: 30px;
+        }
+
+        .output-line {
+            margin: 3px 0;
+            line-height: 1.5;
+        }
+
+        .output-line.info { color: #0ff; }
+        .output-line.success { color: #0f0; }
+        .output-line.warning { color: #ff0; }
+        .output-line.error { color: #f00; }
+
+        /* Task list */
+        .tasks {
+            border: 1px solid #0a0;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .task {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dotted #0a0;
+        }
+
+        .task:last-child {
+            border-bottom: none;
+        }
+
+        .task-status {
+            color: #0a0;
+        }
+
+        .task-status.running {
+            color: #0ff;
+            animation: blink 1s infinite;
+        }
+
+        /* Progress bar */
+        .progress {
+            height: 20px;
+            border: 1px solid #0a0;
+            margin: 10px 0;
+            background: #000;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: repeating-linear-gradient(
+                90deg,
+                #0f0,
+                #0f0 10px,
+                #0a0 10px,
+                #0a0 20px
+            );
+            transition: width 0.5s;
+            box-shadow: 0 0 10px #0f0;
+        }
+
+        /* Command prompt */
+        .prompt {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #000;
+            border-top: 2px solid #0f0;
+            padding: 15px 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            box-shadow: 0 -5px 20px rgba(0, 255, 0, 0.3);
+        }
+
+        .prompt-text {
+            font-weight: bold;
+        }
+
+        .prompt-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #0f0;
+            font-family: inherit;
+            font-size: 1em;
+            outline: none;
+            text-shadow: 0 0 5px #0f0;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 10px;
+            height: 1em;
+            background: #0f0;
+            animation: blink 1s infinite;
+            vertical-align: text-bottom;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #000;
+            border-left: 1px solid #0a0;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #0f0;
+            box-shadow: 0 0 5px #0f0;
+        }
+
+        /* Matrix rain effect (subtle) */
+        .matrix {
+            position: fixed;
+            top: 0; right: 0;
+            width: 50px;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0.3;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="terminal" id="terminal">
+        <div class="boot">
+            <div class="boot-line">BIOS v2.1 (C) 2026 VINZAVOD SYSTEMS</div>
+            <div class="boot-line">Memory Test: 16384MB OK</div>
+            <div class="boot-line">Detecting Agents... OK</div>
+            <div class="boot-line">Loading Kernel... OK</div>
+            <div class="boot-line">Mounting /dev/codex... OK</div>
+            <div class="boot-line">Starting services...</div>
+        </div>
+
+        <div class="header">
+            <h1>ВИНЗАВОД</h1>
+            <div class="subtitle">AI SOFTWARE FACTORY :: TERMINAL v1.0</div>
+        </div>
+
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-label">AGENTS ONLINE</div>
+                <div class="stat-value">4/4</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">TASKS COMPLETED</div>
+                <div class="stat-value">12</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">SUCCESS RATE</div>
+                <div class="stat-value">92%</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">UPTIME</div>
+                <div class="stat-value" id="uptime">00:00:00</div>
+            </div>
+        </div>
+
+        <div class="tasks">
+            <div style="margin-bottom: 10px; font-weight: bold;">═══ ACTIVE TASKS ═══</div>
+            <div class="task">
+                <span>auth-refactor-jwt</span>
+                <span class="task-status running">RUNNING</span>
+            </div>
+            <div class="progress">
+                <div class="progress-fill" style="width: 60%"></div>
+            </div>
+            <div class="task">
+                <span>payment-gateway</span>
+                <span class="task-status">QUEUED</span>
+            </div>
+            <div class="task">
+                <span>db-migration</span>
+                <span class="task-status">PAUSED</span>
+            </div>
+        </div>
+
+        <div class="output" id="output">
+            <div class="output-line">[23:45:12] SYSTEM: Initializing control center...</div>
+            <div class="output-line success">[23:45:13] OK: Codex 5.6 connected</div>
+            <div class="output-line success">[23:45:14] OK: Kata sandbox ready</div>
+            <div class="output-line success">[23:45:15] OK: OpenChoreo available</div>
+            <div class="output-line success">[23:45:16] OK: Postgres + PGVector connected</div>
+            <div class="output-line">[23:45:17] SYSTEM: Starting task: auth-refactor-jwt</div>
+            <div class="output-line info">[23:45:18] ARCHITECT: Analyzing requirements...</div>
+            <div class="output-line info">[23:45:25] ARCHITECT: API contract created (api_spec.json)</div>
+            <div class="output-line info">[23:45:26] SERVER: Implementing backend...</div>
+            <div class="output-line success">[23:45:35] SERVER: auth/jwt_handler.py created (142 lines)</div>
+            <div class="output-line success">[23:45:38] SERVER: auth/middleware.py updated (67 lines)</div>
+            <div class="output-line info">[23:45:39] UI: Building interface...</div>
+            <div class="output-line info">[23:45:45] UI: login.html created (89 lines)</div>
+            <div class="output-line">[23:45:46] SYSTEM: Progress 60% | ETA 2m 15s</div>
+        </div>
+    </div>
+
+    <div class="prompt">
+        <span class="prompt-text">root@vinzavod:~#</span>
+        <input type="text" class="prompt-input" id="commandInput" placeholder="enter command..." autofocus>
+        <span class="cursor"></span>
+    </div>
+
+    <script>
+        // Uptime counter
+        let startTime = Date.now();
+        setInterval(() => {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const h = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+            const m = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+            const s = String(elapsed % 60).padStart(2, '0');
+            document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
+        }, 1000);
+
+        // Auto-scroll
+        const terminal = document.getElementById('terminal');
+        const output = document.getElementById('output');
+
+        function addLine(text, type = '') {
+            const line = document.createElement('div');
+            line.className = `output-line ${type}`;
+            const time = new Date().toTimeString().substr(0, 8);
+            line.textContent = `[${time}] ${text}`;
+            output.appendChild(line);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        // Command handling
+        const input = document.getElementById('commandInput');
+        const commands = {
+            help: () => {
+                addLine('Available commands:');
+                addLine('  status  - show system status');
+                addLine('  tasks   - list all tasks');
+                addLine('  logs    - show recent logs');
+                addLine('  clear   - clear terminal');
+                addLine('  reboot  - restart system');
+            },
+            status: () => {
+                addLine('SYSTEM STATUS:', 'info');
+                addLine('  Agents: 4/4 online', 'success');
+                addLine('  CPU: 45% | Memory: 2.1GB/16GB', 'success');
+                addLine('  Network: OK | Storage: 850GB free', 'success');
+            },
+            tasks: () => {
+                addLine('TASK QUEUE:', 'info');
+                addLine('  #001 auth-refactor-jwt    [RUNNING] 60%', 'info');
+                addLine('  #002 payment-gateway      [QUEUED]', '');
+                addLine('  #003 db-migration         [PAUSED]', 'warning');
+            },
+            logs: () => {
+                addLine('RECENT LOGS:', 'info');
+                addLine('  SERVER: File created successfully', 'success');
+                addLine('  ARCHITECT: Contract validated', 'success');
+                addLine('  UI: Building components...', 'info');
+            },
+            clear: () => {
+                output.innerHTML = '';
+                addLine('Terminal cleared', 'success');
+            },
+            reboot: () => {
+                addLine('SYSTEM: Initiating reboot...', 'warning');
+                setTimeout(() => {
+                    addLine('SYSTEM: Shutting down agents...', 'warning');
+                }, 500);
+                setTimeout(() => {
+                    addLine('SYSTEM: Reboot complete', 'success');
+                }, 1000);
+            }
+        };
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const cmd = input.value.trim().toLowerCase();
+                if (cmd) {
+                    addLine(`root@vinzavod:~# ${cmd}`);
+
+                    if (commands[cmd]) {
+                        commands[cmd]();
+                    } else if (cmd) {
+                        addLine(`Command not found: ${cmd}`, 'error');
+                        addLine('Type "help" for available commands');
+                    }
+
+                    input.value = '';
+                }
+            }
+        });
+
+        // Simulate live updates
+        setInterval(() => {
+            const messages = [
+                { text: 'SERVER: Processing request...', type: 'info' },
+                { text: 'REVIEWER: Code check passed', type: 'success' },
+                { text: 'KATA: Test completed successfully', type: 'success' },
+                { text: 'SYSTEM: Memory usage: 42%', type: '' }
+            ];
+            const msg = messages[Math.floor(Math.random() * messages.length)];
+            if (Math.random() > 0.7) {
+                addLine(msg.text, msg.type);
+            }
+        }, 5000);
+    </script>
+</body>
+</html>
