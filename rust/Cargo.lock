@@ -677,7 +677,6 @@ dependencies = [
 name = "factory-engine"
 version = "0.1.0"
 dependencies = [
- "agent-runtime",
  "axum",
  "base64 0.22.1",
  "change-factory",
@@ -695,10 +694,8 @@ dependencies = [
  "tempfile",
  "tokio",
  "tower",
- "tower-http",
  "tracing",
  "tracing-subscriber",
- "uuid",
  "workflow-engine",
  "zip",
 ]

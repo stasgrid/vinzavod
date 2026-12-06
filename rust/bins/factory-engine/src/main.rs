@@ -89,7 +89,7 @@ async fn main() {
         egress,
     )
     .unwrap_or_else(|e| fatal(&e));
-    let mut app = engine
+    let app = engine
         .clone()
         .router()
         .merge(process)
@@ -97,12 +97,13 @@ async fn main() {
         .merge(workflows)
         .merge(factory_engine::process_map::router(data.clone()))
         .merge(factory_engine::delivery::router(data.clone(), egress))
-        .merge(factory_engine::templates::router(data.clone()).unwrap_or_else(|e| fatal(&e)))
-        .merge(factory_engine::autopilot::router());
+        .merge(factory_engine::templates::router(data.clone()).unwrap_or_else(|e| fatal(&e)));
+    #[cfg(feature = "prototype-autopilot")]
+    let app = app.merge(factory_engine::autopilot::router());
     // The factory as an MCP server: tools route into the API assembled above.
     let mcp =
         factory_engine::mcp_server::router(data.clone(), app.clone()).unwrap_or_else(|e| fatal(&e));
-    app = app.merge(mcp);
+    let mut app = app.merge(mcp);
     // Scheduled workflows and waits: checked once a minute; old executions
     // pruned hourly (FACTORY_EXECUTIONS_DAYS, 90 by default). `-scheduler off`
     // for a second engine on a copy of the data (backup verification).

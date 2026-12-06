@@ -2,6 +2,7 @@
 //! routes /api/changes here and the rest of /api to the Python engine until
 //! those endpoints are ported too.
 
+#[cfg(feature = "prototype-autopilot")]
 pub mod autopilot;
 pub mod delivery;
 pub mod demo;

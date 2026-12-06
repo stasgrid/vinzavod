@@ -1,78 +1,73 @@
 # Vinzavod
 
-![Vinzavod process automation control center](assets/vinzavod-cover.svg)
+Vinzavod is a software factory for turning a task description into a deployed service. Its control center shows the task moving through development, a Kata sandbox, code review, image build and release to OpenChoreo. Each station shows the evidence available for that task, such as an OpenHands conversation, HTTP check results, a source diff or deployment logs.
 
-Vinzavod helps teams trace how work moves between departments, find delays and decide what to automate. The built-in support request log lets you explore handoffs, compare real cases with a process model and inspect where the two diverge.
+The included accounting service is a small example you can run on its own. It compares expected and received documents by counterparty and document number, flags missing documents and amount differences, and accepts CSV and XLSX registers. [Example source and API contract](examples/missing-documents)
 
-[Quick start](#quick-start) · [Software factory](#software-factory) · [Architecture (Russian)](docs/ARCHITECTURE-CENTER.ru.md) · [Operations guide (Russian)](docs/RUNBOOK.ru.md)
+## Run the control center locally
 
-## Quick start
-
-The process analysis demo uses Git, Rust and Cargo. The engine build currently stops in the Rust agent-runtime crate. Once the engine builds, use the commands below to run the two-process demo.
-
-From the repository root, build both binaries and start the engine in one terminal.
+Use Linux with Git, Python 3.13 and Rust with Cargo (tested with Rust 1.100.1). From the repository root, install the API dependencies and build the three Rust binaries.
 
 ```bash
-cargo build --manifest-path rust/Cargo.toml --release --locked -p factory-engine -p factory-web
-./rust/target/release/factory-engine -data ./data/changes -tasks ./data
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cargo build --manifest-path rust/Cargo.toml --release --locked \
+  -p factory-web -p factory-engine -p factory-harness
 ```
 
-In a second terminal, start the portal from the same directory.
+Open three terminals in the repository root. Start the Python task API in the first.
 
 ```bash
-./rust/target/release/factory-web \
+.venv/bin/python -m uvicorn factory.app:app --host 127.0.0.1 --port 8792
+```
+
+Start the Rust engine in the second. It reads tasks from the API's data directory and creates the sample process data on first launch.
+
+```bash
+./rust/target/release/factory-engine -listen 127.0.0.1:8793 \
+  -data ./data/changes -tasks ./data -software-factory http://127.0.0.1:8792
+```
+
+Start the browser portal in the third.
+
+```bash
+./rust/target/release/factory-web -listen 127.0.0.1:8787 \
+  -backend http://127.0.0.1:8792 \
   -changes-backend http://127.0.0.1:8793 \
   -reads-backend http://127.0.0.1:8793
 ```
 
-Open the [live map](http://127.0.0.1:8787/map) and select the demo support request log. The portal uses Russian labels. The engine creates sample data on its first run.
+Open the [control center](http://127.0.0.1:8787/). The interface is in Russian. Use **Поставить задачу** to save a draft. Saving and reopening a draft works before you connect a model or cluster. The [live process map](http://127.0.0.1:8787/map) is a separate view of the sample event log. The portal also serves process mining at `/process`, workflows at `/automations` and rule changes at `/changes`.
 
-| Portal view | What to try |
+## Follow a task through the factory
+
+| Station | What happens |
 | --- | --- |
-| Live map · `/map` | Select a log, follow handoffs between teams and inspect a finding on the map. |
-| Process mining · `/process` | Compare events with a BPMN model, identify repeated steps and estimate time lost. |
-| Automations · `/automations` | Choose a template, configure its steps and inspect its execution history. |
-| Changes · `/changes` | Draft a rule change, test it against requests and submit it for approval. |
+| Order desk | The operator describes the service and saves a draft. **Запустить цикл** starts the release harness in single-agent or swarm mode. |
+| Design office | For a new draft, the harness selects the OpenHands `Qwen-4` profile. The agent returns source files. In swarm mode, analyst, server, interface and reviewer roles contribute to the task. Conversation links appear as they are created. |
+| Quality control | Kata starts the generated service. The checks require a successful health response and a nonempty HTML page at the root. The accounting scenario also submits a reconciliation request and checks the expected discrepancy of RUB 3,000.00. |
+| Review and build | The workspace exposes the generated files, Git diff and downloadable patch. The manual path waits for approval. The harness can approve and build when its checks pass for the verified source revision. |
+| Release dispatch | The factory builds the container image and deploys it to the OpenChoreo development environment. Promotion to staging and production checks the previous environment and image. The task API can retrieve pod logs for a running deployment. |
 
-## Software factory
+Generation and release require additional services. The Qwen adapter checks that Agent Canvas has a profile named `Qwen-4` and that the local inference endpoint at `127.0.0.1:18084/v1` advertises `qwen4-35b-a3b`. Sandbox checks need Kubernetes Agent Sandbox with Kata. Image build and deployment need the configured container tooling and OpenChoreo cluster. The systemd units under `ops/` include installation-specific paths. [Model profile checks](agent_runtime/qwen_role.py) · [Kata resources](deploy/k8s/kata-validation.yaml) · [Release logic](factory/release_harness.py) · [OpenChoreo integration](factory/cluster.py)
 
-With the Python API and integrations configured, you can turn a task into a running service. From the control center, save a task as a draft or start a development cycle. Single-agent mode opens one OpenHands conversation. Swarm mode splits the work among architecture, backend, frontend and review roles. Open a conversation from the task to follow its progress. You can also select Codex when starting a draft manually.
+To try the accounting service independently, run `python3.13 examples/missing-documents/app.py` and open [localhost:8080](http://127.0.0.1:8080/).
 
-The local OpenHands Qwen-4 profile connects to an OpenAI-compatible endpoint configured for 122,880 input tokens and 8,192 output tokens. OpenHands returns source files. The factory checks the generated service in a Kata sandbox before building its container image. After approval, the factory deploys to OpenChoreo, where the same release can move through `development`, `staging` and `production`. See the [factory setup and release guide (Russian)](docs/SOFTWARE-FACTORY.ru.md).
+## December 7, 2026 runtime snapshot
 
-| Integration | Role | Implementation |
-| --- | --- | --- |
-| OpenHands | Runs Qwen roles and records their conversations in Agent Canvas. | [OpenHands role adapter](agent_runtime/qwen_role.py) |
-| Agent roles and models | Assign work to roles and call the selected model. | [Role orchestration](factory/swarm.py) · [Model providers](factory/model.py) |
-| Kata Agent Sandbox | Allocates isolated sandboxes and checks the application's HTTP responses before the build. | [Sandbox lifecycle](factory/kata_claims.py) · [Application checks](factory/sandbox_checks.py) |
-| OpenChoreo | Creates project, component and workload resources, binds a release to its environment and checks availability. | [Deployment](factory/cluster.py) · [Promotion checks](factory/devops.py) |
-| PostgreSQL | Provisions a database for applications that request the PostgreSQL profile. | [Database resources](factory/postgres.py) |
+The running installation used the Python API and Rust engine from one checkout and the web portal from another. The [API and engine source snapshot](https://github.com/stasgrid/vinzavod/tree/1585616ab7cb39ceb5b592c943dd0118104793eb) preserves the first checkout's source files and Cargo lockfile. The [portal and release harness sources](https://github.com/stasgrid/vinzavod/tree/402ebe95123116525b123153d12bc760b15c3e43/rust/bins) are in the portal checkout.
 
-The factory generates application manifests at release time. The portal and Rust engine have their own [Kubernetes manifest](deploy/k8s/software-factory.yaml).
+For the exact Linux x86-64 executables, use the [runtime release](https://github.com/stasgrid/vinzavod/releases/tag/runtime-2026-12-07). It contains copies of the running engine and portal, the installed release harness and their SHA-256 checksums. Download all four assets into one directory and run `sha256sum -c SHA256SUMS`. Fresh source builds can produce different binary hashes. The quick start above builds all three components from this repository.
 
-### Local integration environment
+## Verification
 
-| Component | Setup and examples |
-| --- | --- |
-| OpenChoreo 1.3.3 | [k3d setup](infra/openchoreo/README.md) · [AI/ML platform and SSO](infra/openchoreo/platform) · [Demo and release promotion](infra/demo-openchoreo/README.md) |
-| E2B Embed | [KVM host, Compose services and factory integration](infra/e2b/README.md) |
-| OpenHands SDK 1.62.0 | [Standalone adapter](agent_runtime/README.md) · [Ollama environment example](agent_runtime/runtime.env.example) · [Dependencies](requirements-agent.txt) |
-
-The standalone SDK adapter also runs with `python -m agent_runtime`.
-
-## Project layout
-
-- [Rust binaries](rust/bins) and [libraries](rust/crates) serve the portal, model processes and execute automations.
-- [HTML, CSS and JavaScript](static) provide the interface embedded in the portal binary at build time.
-- The [Python pipeline](factory/pipeline.py) coordinates code generation, sandbox verification and deployment.
-- [Deployment files](deploy) and the [operations guide (Russian)](docs/RUNBOOK.ru.md) cover containers, Kubernetes and systemd user services.
-
-## Checks
-
-Run the Rust workspace tests, including the release harness, from the repository root.
+Run the tests for the task API, accounting example and the three Rust components used in the control center.
 
 ```bash
-cargo test --manifest-path rust/Cargo.toml --locked --workspace
+.venv/bin/python -m pip install pytest
+.venv/bin/python -m pytest -q tests examples/missing-documents/test_app.py
+cargo test --manifest-path rust/Cargo.toml --locked \
+  -p factory-engine -p factory-web -p factory-harness
 ```
 
-The [Rust CI script](rust/ci.sh) also checks formatting, runs Clippy and audits dependencies. It requires `rustfmt`, `clippy` and `cargo-audit`.
+The workspace also contains experimental crates. A full `cargo test --workspace` includes the unfinished Rust `agent-runtime` crate, which currently fails to compile. The running factory uses the [Python orchestration pipeline](factory/pipeline.py).
