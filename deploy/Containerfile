@@ -1,0 +1,24 @@
+# The center's portal and engine in one image. Build from a clean checkout
+# (git archive or CI) so uncommitted files do not end up in it:
+#   podman build -f deploy/Containerfile -t software-factory:$(git rev-parse --short HEAD) .
+# Brand assets (font, logos) are embedded only when present in static/.
+ARG RUST_VERSION=1.100
+
+FROM docker.io/library/rust:${RUST_VERSION}-bookworm AS build
+WORKDIR /src
+COPY rust rust
+COPY static static
+RUN cd rust \
+ && cargo build --release --locked -p factory-engine -p factory-web \
+ && strip target/release/factory-engine target/release/factory-web
+
+FROM docker.io/library/debian:bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates git curl tini \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 10001 --user-group --create-home --home-dir /home/factory factory
+COPY --from=build /src/rust/target/release/factory-engine /src/rust/target/release/factory-web /usr/local/bin/
+USER 10001:10001
+WORKDIR /home/factory
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["factory-engine", "-listen", "127.0.0.1:8793", "-data", "/data/changes", "-tasks", "/data"]

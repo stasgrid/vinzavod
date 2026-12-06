@@ -1,0 +1,7 @@
+{
+ "path": "/api/tasks/aaaaaaaaaaa1/files",
+ "status": 200,
+ "content_type": "application/json",
+ "content_disposition": null,
+ "body_base64": "eyJmaWxlcyI6W3sicGF0aCI6ImFwcC5weSIsImNvbnRlbnQiOiJwcmludCgn0J/RgNC40LLQtdGCJylcbiJ9LHsicGF0aCI6ImluZGV4Lmh0bWwiLCJjb250ZW50IjoiPCFkb2N0eXBlIGh0bWw+PGh0bWw+PGJvZHk+0JfQsNGP0LLQutC4PC9ib2R5PjwvaHRtbD5cbiJ9XX0="
+}

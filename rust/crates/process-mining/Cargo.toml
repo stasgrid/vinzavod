@@ -1,0 +1,13 @@
+[package]
+name = "process-mining"
+version = "0.1.0"
+description = "Process mining: event logs, discovery, conformance, performance and handoffs"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff = { version = "0.2", default-features = false, features = ["std"] }
+csv = "1"
+quick-xml = "0.42"
+serde = { version = "1", features = ["derive"] }

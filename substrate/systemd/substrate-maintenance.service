@@ -1,0 +1,9 @@
+[Unit]
+Description=Reconcile Agent Substrate demo networking after VPN or Docker changes
+After=substrate-bootstrap.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/stanislavgrid/software-factory/substrate
+ExecStart=/home/stanislavgrid/software-factory/substrate/ensure-runtime.sh
+TimeoutStartSec=90

@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Контрольный центр · Винзавод</title>
+    <style>
+        @font-face { font-family:Manrope; src:url('/static/manrope.ttf') format('truetype'); font-weight:200 800; font-display:swap }
+        :root { color-scheme:dark; --bg:#1b1b1b; --panel:#222; --line:#424440; --ink:#f4f4f0; --muted:#b3b4ae; --green:#26d07c; --violet:#c8c0ff; --amber:#ffc56b; --red:#ff929d }
+        * { box-sizing:border-box }
+        [hidden] { display:none !important }
+        body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 Manrope,system-ui,sans-serif }
+        h1,h2,p,ul,ol { margin:0 }
+        button,select { font:inherit }
+        a { color:inherit; text-underline-offset:4px }
+        :focus-visible { outline:2px solid var(--violet); outline-offset:3px }
+        .skip-link { position:fixed; z-index:10; top:8px; left:12px; transform:translateY(-160%); padding:10px 16px; border-radius:6px; background:var(--ink); color:var(--bg); font-weight:750 }
+        .skip-link:focus { transform:none }
+        .topnav { display:flex; align-items:center; gap:24px; padding:14px clamp(16px,4vw,70px); background:#20211f; border-bottom:1px solid var(--line) }
+        .logo { display:inline-flex; gap:10px; align-items:center; font-size:19px; font-weight:800; letter-spacing:-.04em; text-decoration:none }
+        .sections { display:flex; flex-wrap:wrap; gap:0 20px; padding:0 clamp(16px,4vw,70px); background:#20211f; border-bottom:1px solid var(--line) }
+        .sections a { color:var(--muted); font-weight:650; font-size:14px; padding:10px 0; text-decoration:none; border-bottom:2px solid transparent }
+        .sections a:hover { color:var(--ink) } .sections a[aria-current] { border-color:var(--green); color:var(--ink) }
+        #secondary-panels { display:flex; gap:20px } #panel-toggle { display:none }
+        @media(max-width:700px) {
+            .sections { gap:0 14px }
+            .sections a,#panel-toggle { padding:9px 0; font-size:13px }
+            .sections a[aria-current] { display:none }
+            #panel-toggle { display:block; font-family:inherit; font-weight:650; color:var(--ink); background:transparent; border:0; cursor:pointer }
+            #secondary-panels { display:none; flex-basis:100% }
+            #panel-toggle[aria-expanded=true] + #secondary-panels { display:flex }
+        }
+        .task-create { display:inline-flex; align-items:center; justify-content:center; padding:10px 18px; border:0; border-radius:8px; background:var(--green); color:#102218; font-weight:800; text-decoration:none; cursor:pointer }
+        .topnav .task-create { margin-left:auto }
+        .task-create:hover { background:#57df98 }
+        button:disabled { opacity:.6; cursor:wait }
+        .factory-user { font-size:13px; white-space:nowrap }
+        #secondary-panels .factory-user { flex-basis:100%; max-width:100% !important }
+        #secondary-panels .factory-user a { flex-shrink:0 }
+        #panel-toggle[aria-expanded=true] + #secondary-panels { flex-wrap:wrap }
+        .main { max-width:1600px; margin:auto; display:grid; grid-template-columns:clamp(230px,23%,320px) minmax(0,1fr); gap:clamp(22px,3vw,54px); padding:clamp(20px,3vw,50px) clamp(16px,4vw,70px) }
+        .section-head,.monitor-line,.action-row,.task-header,.diagnostic-links { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+        .section-head { justify-content:space-between; margin-bottom:12px }
+        h2,summary { font-size:16px; font-weight:750 }
+        #task-count,.status-badge,.monitor-state { font-size:12px; font-weight:700; border-radius:6px; background:#32332f; padding:3px 8px; color:var(--muted); width:fit-content }
+        #task-search { width:100%; min-width:0; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:8px 10px; font:inherit; font-size:14px; border-radius:7px; margin-bottom:8px }
+        .task-filters { display:grid; gap:7px; margin-bottom:8px }
+        .task-filters #task-search { margin:0 }
+        #task-filter { min-width:0; max-width:100%; padding:8px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--ink); font-size:14px; cursor:pointer }
+        @media(max-width:760px) {
+            .task-filters { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) }
+            #task-filter { min-height:44px }
+        }
+        #no-matches { padding:8px 0 }
+        #task-list { display:grid; gap:4px; max-height:65vh; overflow:auto; padding:3px }
+        .pipeline-item { display:grid; justify-items:start; gap:6px; background:transparent; color:inherit; border:1px solid transparent; border-left:3px solid transparent; border-radius:8px; width:100%; padding:11px 12px; text-align:left; cursor:pointer }
+        .pipeline-item:hover { background:#282a27 }
+        .pipeline-item.active { background:#25372d; border-color:#35483d; border-left-color:var(--green) }
+        .pipeline-id { color:var(--muted); font:12px/1.3 ui-monospace,monospace }
+        .pipeline-title { overflow-wrap:anywhere; font-weight:650 }
+        .success { --tone:var(--green) } .pending { --tone:var(--amber) } .running { --tone:var(--violet) } .failed { --tone:var(--red) }
+        .status-badge,.monitor-state { color:var(--tone,var(--muted)); background:color-mix(in srgb,var(--tone,var(--muted)) 12%,#242524) }
+        .sidebar footer { margin-top:14px; padding:12px 3px; border-top:1px solid var(--line) }
+        #connection,.muted,.log-time { font-size:13px; color:var(--muted) }
+        #connection[data-offline=true] { color:var(--amber) }
+        .mobile-picker { display:none }
+        .content { min-width:0 }
+        .task-surface { border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--panel) }
+        .task-hero { position:relative; isolation:isolate; overflow:hidden; padding:clamp(20px,3vw,40px); --hero-tint:#373933; --hatch:#9fba9c; background:linear-gradient(112deg,var(--hero-tint),#202822 78%) }
+        .task-hero[data-tone=failed] { --hero-tint:#422b32; --hatch:#dc9298 }
+        .task-hero[data-tone=running] { --hero-tint:#333045; --hatch:#b2a7e5 }
+        .task-hero[data-tone=success] { --hero-tint:#223e32; --hatch:#90dbac }
+        .task-hero::before,.task-hero::after { content:''; position:absolute; pointer-events:none; z-index:-1; right:0; bottom:0 }
+        .task-hero::before { width:46%; height:100%; opacity:.21; background-image:linear-gradient(var(--hatch) 1px,transparent 1px),linear-gradient(90deg,var(--hatch) 1px,transparent 1px); background-size:20px 20px; mask-image:linear-gradient(100deg,transparent 4%,#000 85%) }
+        .task-hero::after { width:min(38%,420px); height:90%; opacity:.23; background:repeating-linear-gradient(90deg,transparent 0 17px,var(--hatch) 17px 19px),linear-gradient(transparent 35%,var(--hatch)); clip-path:polygon(0 100%,0 84%,17% 61%,17% 78%,35% 54%,35% 72%,54% 46%,54% 64%,65% 64%,66% 30%,70% 30%,71% 64%,79% 64%,81% 12%,86% 12%,88% 64%,100% 64%,100% 100%) }
+        #run-state { display:inline-flex; align-items:center; gap:8px; border:1px solid color-mix(in srgb,var(--tone,var(--muted)) 44%,transparent); border-radius:20px; padding:4px 11px; background:#1b211e }
+        #run-state::before,.stage-status::before { content:''; background:currentColor; border-radius:50%; width:7px; height:7px; flex:none }
+        h1 { font-size:clamp(24px,3.2vw,48px); line-height:1.15; letter-spacing:-.045em; overflow-wrap:anywhere; margin:7px 0 16px; max-width:26ch }
+        .action-row select,.mobile-picker select { background:#252824; color:var(--ink); border:1px solid #676d65; border-radius:7px; padding:8px; max-width:100% }
+        .action-row form { display:flex; align-items:center; flex-wrap:wrap; gap:9px }
+        .action-row form label { font-size:13px; color:var(--muted) }
+        .action-row a,.diagnostic-links a { font-size:14px; font-weight:700 }
+        #detail-link { color:var(--muted) }
+        #open-release { display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; border:1px solid #527b63; border-radius:8px; background:#263c2e; color:#98efba; text-decoration:none }
+        #open-release:hover { background:#314c3b; border-color:#84b596 }
+        .flow { padding:clamp(18px,2.4vw,32px) }
+        .flow-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; margin-bottom:16px }
+        .flow-heading h2 { font-size:clamp(19px,2vw,24px); letter-spacing:-.035em }
+        .stages { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); list-style:none; padding:0; gap:10px }
+        .stage { min-width:0 }
+        .stage.pending { --tone:var(--muted) }
+        .step-button { display:grid; grid-template-columns:34px minmax(0,1fr); grid-template-rows:auto 1fr auto; column-gap:10px; align-items:start; width:100%; height:100%; min-height:126px; padding:14px; text-align:left; color:inherit; font:inherit; background:#292c29; border:1px solid #444a44; border-radius:10px; cursor:pointer }
+        .step-button:hover { border-color:#819886; background:#2c312d }
+        .step-button[aria-pressed=true] { border-color:var(--tone,var(--muted)); background:color-mix(in srgb,var(--tone,var(--muted)) 8%,#242724); box-shadow:inset 0 2px var(--tone,var(--muted)) }
+        .stage-icon { display:grid; place-items:center; grid-row:1/3; margin-top:1px; width:34px; height:34px; border:1px solid #535e55; background:#212622; color:#d5dfd1; border-radius:8px; font:600 19px/1 system-ui,sans-serif }
+        .stage-label { font-size:clamp(14px,1.1vw,17px); line-height:1.24; font-weight:800; letter-spacing:-.025em; overflow-wrap:anywhere }
+        .stage-operation { grid-column:2; margin-top:4px; font-size:12px; color:var(--muted); line-height:1.3; overflow-wrap:anywhere }
+        .stage-status { grid-column:1/-1; display:flex; align-items:center; gap:7px; margin-top:12px; padding-top:7px; border-top:1px solid #474c46; color:var(--tone,var(--muted)); font-size:12px; font-weight:700 }
+        .stage.pending .stage-status::before { background:transparent; border:1px solid currentColor }
+        #stage-detail { padding:18px; margin-top:14px; border:1px solid var(--line); background:#1d211e; border-radius:10px; font-size:13px }
+        #stage-detail h3 { margin:0 0 10px; font-size:17px }
+        #stage-systems { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 12px }
+        #stage-systems:empty { display:none }
+        #stage-systems a { background:#28362f; border:1px solid #405e4e; padding:5px 10px; border-radius:6px; color:#88e8b3; font-weight:700; text-decoration:none }
+        #stage-systems a:hover { text-decoration:underline }
+        .check-results { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0 0 14px }
+        .check-block { border:1px solid #465047; background:#262c27; padding:11px 13px; border-radius:8px; min-width:0; overflow-wrap:anywhere }
+        .check-block h4 { margin:0 0 6px; font-size:14px }
+        .check-block p { margin:5px 0; color:var(--muted) }
+        .check-block dl { margin:7px 0 0 }
+        .check-block .evidence-row { grid-template-columns:minmax(0,1fr) auto; align-items:baseline; margin:3px 0 }
+        .check-block dd { font-variant-numeric:tabular-nums; font-weight:700 }
+        #stage-evidence { margin:0 0 8px; max-height:260px; overflow:auto }
+        .evidence-row { display:grid; grid-template-columns:minmax(64px,18%) minmax(0,1fr); gap:8px; margin:4px 0 }
+        .evidence-row dt { color:var(--muted) } .evidence-row dd { margin:0; min-width:0; overflow-wrap:anywhere; white-space:pre-wrap }
+        #failure { border-left:3px solid var(--red); border-radius:4px; background:#39292b; padding:14px 18px; margin:0 0 22px; overflow-wrap:anywhere }
+        #failure h2,#run-error { color:var(--red) } #failure h2 { margin:0 0 4px } #failure a { display:inline-block; margin-top:8px; font-size:13px }
+        #current-roles:not([hidden]) { margin:-6px 0 15px }
+        #run-error:not([hidden]) { margin-top:10px }
+        details { border-bottom:1px solid var(--line); padding:0 3px }
+        summary { display:flex; align-items:center; gap:10px; padding:18px 0; cursor:pointer; list-style:none }
+        summary::-webkit-details-marker { display:none }
+        summary::before { content:'›'; color:var(--muted); font:22px/1 system-ui; transition:transform .15s }
+        details[open] > summary::before { transform:rotate(90deg) }
+        .details-body { padding:0 0 18px; display:grid; gap:12px }
+        #roles { display:flex; flex-wrap:wrap; padding:0; list-style:none; gap:6px }
+        #roles:empty,#agent-backend:empty,#kata-evidence:empty { display:none }
+        #log { max-height:320px; overflow:auto }
+        .log-entry,.health-item { display:flex; gap:12px; align-items:baseline; padding:8px 0; border-top:1px solid #363735; font-size:13px }
+        .log-agent { color:var(--violet) } .log-message { overflow-wrap:anywhere }
+        .health-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:0 24px }
+        .health-item { justify-content:space-between } .health-status { color:var(--tone,var(--muted)) }
+        @media(max-width:760px) {
+            .topnav { gap:10px; flex-wrap:wrap; padding:10px 16px }
+            .factory-user { order:3 }
+            .main { display:block; padding:16px }
+            .sidebar .section-head,#task-list { display:none }
+            .mobile-picker { display:flex; align-items:center; gap:10px; font-size:14px }
+            .mobile-picker select { min-width:0; flex:1 }
+            .sidebar footer { border:0; padding:0; margin:4px 0 12px }
+        }
+        @media(min-width:761px) and (max-width:980px) {
+            .main { grid-template-columns:210px minmax(0,1fr); gap:18px; padding-inline:20px }
+            .stages { grid-template-columns:repeat(2,minmax(0,1fr)) }
+        }
+        @media(max-width:760px) {
+            .topnav .task-create,.sections a,#panel-toggle,#task-search,.mobile-picker select,.action-row a,.action-row button,.action-row select,#stage-systems a,#stage-more,#failure-log { min-height:44px }
+            .sections a,.action-row a,#stage-systems a,#stage-more,#failure-log { display:inline-flex; align-items:center }
+            .sections a[aria-current] { display:none }
+        }
+        @media(max-width:540px) {
+            .stages,.check-results { grid-template-columns:minmax(0,1fr); gap:6px }
+            .stage .step-button { height:auto; min-height:64px; grid-template-columns:30px minmax(0,1fr) auto; grid-template-rows:auto auto; column-gap:8px; padding:9px 10px; align-content:center }
+            .stage-icon { width:30px; height:30px; font-size:17px; align-self:center }
+            .stage-operation { margin:2px 0 0 }
+            .stage-status { grid-column:3; grid-row:1/3; align-self:center; font-size:11px; max-width:9ch; margin:0; border:0; padding:0; gap:4px }
+            .stage #stage-detail { margin:4px 0 6px; padding:12px }
+            .stage #stage-detail h3 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+            .stage #stage-evidence { max-height:200px }
+            .stage .evidence-row { grid-template-columns:minmax(60px,30%) minmax(0,1fr) }
+            .stage .check-block .evidence-row { grid-template-columns:minmax(0,1fr) auto }
+            .task-hero::after { opacity:.13 }
+            .task-create { padding:9px 12px; font-size:14px }
+            .log-entry { flex-wrap:wrap; gap:4px 9px } .log-message { width:100% }
+        }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#task-detail">К выбранной задаче</a>
+    <header class="topnav">
+        <a class="logo" href="/control-center"><img src="/static/vinzavod-logo.svg" width="24" height="32" alt="">Винзавод</a>
+
+        <a class="task-create" href="/?view=tasks&amp;create=1&amp;from=control-center">Поставить задачу</a>
+    </header>
+    <nav class="sections" aria-label="Разделы фабрики">
+        <a href="/control-center" aria-current="page">Контрольный центр</a>
+        <a href="/?view=tasks">Все задачи</a>
+        <a href="http://127.0.0.1:8791/" target="_blank" rel="noopener">OpenHands ↗</a>
+        <a href="https://console.platform.localhost:18443/" target="_blank" rel="noopener">OpenChoreo ↗</a>
+        <button id="panel-toggle" type="button" aria-expanded="false" aria-controls="secondary-panels">Ещё ▾</button>
+        <div id="secondary-panels"><a href="/?view=repositories">Репозитории</a>
+        <a href="/?view=services">Сервисы</a><a href="/?view=guide">Как работает</a></div>
+    </nav>
+    <main class="main">
+        <aside class="sidebar" aria-label="Список задач">
+            <div class="section-head"><h2>Задачи</h2><span id="task-count"></span></div>
+            <div class="task-filters">
+                <input id="task-search" type="search" aria-label="Поиск задачи" placeholder="Название или ID" autocomplete="off">
+                <select id="task-filter" aria-label="Статус задач"><option value="">Все статусы</option></select>
+            </div>
+            <div id="task-list"></div><p id="no-matches" class="muted" hidden>Задач не найдено</p>
+            <label class="mobile-picker">Задача <select id="task-picker"></select></label>
+            <footer><span id="connection" role="status">Загрузка задач…</span></footer>
+        </aside>
+        <section class="content" id="task-detail" aria-labelledby="task-title" tabindex="-1">
+            <article class="task-surface">
+                <header class="task-hero">
+                    <span id="run-state" class="status-badge" role="status">Загрузка…</span>
+                    <h1 id="task-title">Контрольный центр</h1>
+                    <p class="muted" id="current-roles" hidden></p>
+                    <div class="action-row">
+                        <form id="harness-form" hidden>
+                            <label id="executors-label" for="harness-mode">Исполнители</label>
+                            <select id="harness-mode"><option value="swarm">Рой агентов</option><option value="single">Один агент</option></select>
+                            <button class="task-create" type="submit">Запустить цикл</button>
+                        </form>
+                        <a id="open-release" hidden>Открыть приложение →</a>
+                        <a id="detail-link" hidden>Карточка задачи</a>
+                    </div>
+                    <p id="run-error" role="alert" hidden></p>
+                </header>
+                <div class="flow" id="flow" hidden>
+                    <section id="failure" hidden>
+                        <h2>Сбой · <span id="failure-stage"></span></h2>
+                        <p id="failure-explanation" hidden></p><p id="failure-reason"></p><a id="failure-log">Журнал задачи →</a>
+                    </section>
+                    <div class="flow-heading"><h2>Маршрут заказа</h2><span class="muted">Выберите станцию</span></div>
+                    <ol class="stages" id="stages"></ol>
+                    <section id="stage-detail" aria-labelledby="inspected-stage" hidden>
+                        <h3 id="inspected-stage"></h3><nav id="stage-systems" aria-label="Открыть этап в другой системе"></nav>
+                        <div id="check-results" class="check-results" hidden></div><dl id="stage-evidence"></dl><a id="stage-more"></a>
+                    </section>
+                </div>
+            </article>
+            <details id="diagnostics" hidden>
+                <summary>Агенты и журнал</summary>
+                <div class="details-body"><ul id="roles"></ul><p class="muted" id="agent-backend"></p><p class="muted" id="kata-evidence"></p><div id="log"></div>
+                <div class="diagnostic-links"><a id="runtime-link">Логи приложения →</a></div></div>
+            </details>
+            <details id="monitor">
+                <summary>Мониторинг сервисов цикла <span class="monitor-state" id="health-summary">Загрузка…</span></summary>
+                <div class="details-body"><div class="health-grid" id="health"></div></div>
+            </details>
+        </section>
+    </main>
+    <script>
+    function taskFailure(task) {
+        if (!task) return null;
+        const run = task.harness;
+        const failed = task.status === 'failed';
+        const stages = task.stages ?? [];
+        const nativeStage = stages.find(s => s.status === 'failed')?.name
+            ?? (failed ? stages.find(s => s.status === 'running')?.name : undefined);
+        const lastError = (task.logs ?? []).findLast(entry => entry.stage === 'error')?.message;
+        const missing = 'Причина не записана.';
+        const roles = task.swarm ?? [];
+        const role = roles.find(r => r.status === 'failed' && r.id !== 'devops');
+        const roleStage = role && 'Разработка · ' + (roleNames[role.id] ?? role.id);
+        const sandboxLabel = task.agent_runtime === 'kata-clh' || task.validation?.runtime === 'kata-clh' ? 'Kata' : 'архивной песочнице';
+        const validationFailed = task.self_heal?.at(-1)?.status === 'failed'
+            || (['e2b','kata-clh'].includes(task.validation?.runtime) && task.validation.ok === false);
+        const generationStage = roleStage || (validationFailed ? 'Проверка в ' + sandboxLabel : null);
+        const envErrors = Object.entries(task.deployment_errors ?? {}).filter(([, error]) => error);
+
+        // A release also runs an OCI build. Both failures can be saved against development.
+        const check = task.kata_check;
+        if (check?.status === 'running' && !failed && (run?.status !== 'failed' ||
+                Date.parse(run.finished_at) < Date.parse(check.started_at))) return null;
+        if (check && (check.interrupted || failed || run?.status === 'failed') &&
+                (check.status === 'running' || (check.status === 'failed' &&
+                (check.error === task.error || check.error === run?.error || check.interrupted)))) {
+            return {stage:'Проверка в Kata',reason:check.error || task.error || run?.error || lastError || missing};
+        }
+        if (nativeStage === 'Сборка' && failed) {
+            return {stage:nativeStage, reason:task.error || envErrors[0]?.[1] || run?.error || lastError || missing};
+        }
+        if (envErrors.length && ['failed','running'].includes(task.status)) {
+            const names = envErrors.map(([env]) => env).join(', ');
+            const reason = envErrors.length === 1 ? envErrors[0][1]
+                : envErrors.map(([env, error]) => env + ' — ' + error).join('\n');
+            return {stage:'Выпуск в OpenChoreo · ' + names, reason};
+        }
+
+        // A successful manual retry leaves the previous harness record on the task.
+        const hasRelease = runningEnvironment(task);
+        const currentRunFailed = run?.status === 'failed' && (
+            failed || task.status === 'review' || (task.status === 'running' && (!hasRelease || nativeStage))
+        );
+        if (currentRunFailed) {
+            const step = (run.execution?.steps ?? []).findLast(s => s.ok === false);
+            const node = step?.node ?? run.step;
+            const names = {authorize:'Подтверждение выпуска', generate:generationStage || 'Генерация кода',
+                kata:'Проверка в Kata', sources:'Проверка в Kata', validated:'Проверка в Kata',
+                release:'Выпуск в OpenChoreo · development'};
+            return {stage:names[node] || nativeStage || 'Цикл выпуска',
+                reason:step?.error || run.error || task.error || lastError || missing};
+        }
+        if (failed) {
+            const stage = generationStage && (!nativeStage || nativeStage === 'Разработка') ? generationStage : nativeStage;
+            return {stage:stage || 'Этап не указан', reason:task.error || lastError || role?.summary || missing};
+        }
+        const devops = roles.find(r => r.id === 'devops' && r.status === 'failed');
+        const decision = task.devops?.at(-1);
+        if (devops && decision?.decision === 'hold' && (task.status === 'review' ||
+                (task.status === 'running' && (task.logs ?? []).at(-1)?.stage === 'error'))) {
+            return {stage:'DevOps · ' + decision.step, reason:decision.reason || devops.summary || missing};
+        }
+        return null;
+    }
+    // The local HTML file previously opened by Warp leads to the authenticated portal.
+    if (location.protocol === 'file:') location.replace('http://127.0.0.1:8787/control-center');
+    const el = id => document.getElementById(id);
+    const account = document.querySelector('.topnav .factory-user');
+    if (account) {
+        const compactMenu = matchMedia('(max-width:700px)');
+        const placeAccount = () => (compactMenu.matches ? el('secondary-panels') : document.querySelector('.topnav')).append(account);
+        placeAccount();
+        compactMenu.addEventListener('change',placeAccount);
+    }
+    const panelToggle = el('panel-toggle');
+    panelToggle.onclick = () => panelToggle.setAttribute('aria-expanded',String(panelToggle.getAttribute('aria-expanded') !== 'true'));
+    panelToggle.parentElement.onkeydown = e => {
+        if (e.key === 'Escape' && panelToggle.getAttribute('aria-expanded') === 'true') {
+            panelToggle.setAttribute('aria-expanded','false');
+            panelToggle.focus();
+        }
+    };
+    const labels = {
+        draft:'Черновик', queued:'В очереди', generating:'Разработка', review:'На ревью',
+        building:'Сборка', deploying:'Деплой', running:'Запущено', failed:'Ошибка',
+        complete:'Завершён', pending:'Ожидание', skipped:'Пропущен',
+        unknown:'Нет данных', error:'Ошибка', unavailable:'Недоступен', ready:'Готов', available:'Доступен'
+    };
+    function node(tag, className, value) {
+        const element = document.createElement(tag);
+        element.className = className;
+        element.textContent = value ?? '';
+        return element;
+    }
+    function clock(value) {
+        const date = new Date(value);
+        return value && Number.isFinite(date.getTime()) ? date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '—';
+    }
+    function statusClass(status) {
+        if (['complete','running','ready','available'].includes(status)) return 'success';
+        if (['failed','error','unavailable'].includes(status)) return 'failed';
+        if (['pending','review','queued'].includes(status)) return 'pending';
+        if (['generating','building','deploying'].includes(status)) return 'running';
+        return '';
+    }
+    let tasks = [];
+    let selectedId = new URLSearchParams(location.search).get('task');
+    const roleNames = {analyst:'Архитектор',server:'Сервер',ui:'Интерфейс',reviewer:'Ревью',devops:'DevOps'};
+    const roleStates = {queued:'В очереди',running:'В работе',done:'Готово',failed:'Ошибка'};
+    function roleState(task,role) {
+        return task.model_provider === 'qwen4' && role.status === 'running' && !role.sandbox_id && !role.conversation_id
+            ? 'queued' : role.status;
+    }
+    const requests = new Set();
+    el('harness-form').onsubmit = async event => {
+        event.preventDefault();
+        const id = selectedId;
+        if (!id || requests.has(id)) return;
+        requests.add(id);
+        const button = event.currentTarget.querySelector('button');
+        button.disabled = true;
+        el('run-error').hidden = true;
+        try {
+            const response = await fetch('/api/tasks/' + encodeURIComponent(id) + '/harness', {
+                method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({execution_mode:el('harness-mode').value})
+            });
+            const task = await response.json();
+            if (!response.ok) throw new Error(task.detail || 'Запуск не удался');
+            tasks = tasks.map(t => t.id === id ? task : t);
+            previousTasks = undefined;
+            renderTasks();
+        } catch (error) {
+            if (selectedId === id) {
+                el('run-error').hidden = false;
+                el('run-error').textContent = error.message;
+            }
+        } finally {
+            requests.delete(id);
+            if (selectedId === id) button.disabled = false;
+        }
+    };
+    const stations = {
+        'Задача': {name:'Бюро заказов', operation:'Постановка задачи', icon:'≡'},
+        'Разработка': {name:'Конструкторское бюро', operation:'Разработка', icon:'⌗'},
+        'Проверка в Kata': {name:'Станция контроля качества', operation:'Проверка в Kata', icon:'◎'},
+        'Проверка в архивной песочнице': {name:'Станция контроля качества', operation:'Архивная песочница', icon:'◎'},
+        'Ревью': {name:'Пост приёмки', operation:'Ревью кода', icon:'✓'},
+        'Сборка': {name:'Сборочный цех', operation:'Сборка образа', icon:'⬡'},
+        'Деплой': {name:'Диспетчерская выпуска', operation:'Выпуск в OpenChoreo', icon:'↗'}
+    };
+    function stageLabel(name) {
+        return stations[name]?.name ?? name;
+    }
+    const runningLabels = {production:'Работает в рабочей среде',staging:'Работает на стенде',development:'Работает в разработке'};
+    function runningEnvironment(task) {
+        const deployments = task?.deployments ?? [];
+        return Object.keys(runningLabels).find(env => deployments.findLast(d => d.environment === env)?.status === 'running');
+    }
+    function taskState(task,failure,active,environment) {
+        if (environment) return {label:runningLabels[environment] + (failure ? ' · частичный сбой' : ''),tone:failure ? 'failed' : 'success'};
+        if (failure) return {label:'Сбой',tone:'failed'};
+        if (active) return {label:stageLabel(active),tone:'running'};
+        if (task?.status === 'running') return {label:'Среда не подтверждена',tone:'pending'};
+        return {label:labels[task?.status] ?? task?.status ?? 'Нет задач',tone:statusClass(task?.status)};
+    }
+    function startupEvidence(task) {
+        return task?.kata_check ?? (task?.validation?.runtime === 'kata-clh' ? task.validation : task?.harness?.kata);
+    }
+    function businessEvidence(task) {
+        const check = task?.harness?.business_check ?? task?.business_check;
+        const expected = check?.expected_kopecks;
+        const actual = check?.actual_kopecks;
+        const comparable = Number.isSafeInteger(expected) && Number.isSafeInteger(actual);
+        const failed = check?.passed === false || (comparable && actual !== expected);
+        return {check, passed:check?.passed === true && comparable && actual === expected, failed};
+    }
+    const rubles = new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'});
+    function kataResults(task) {
+        const record = startupEvidence(task);
+        const business = businessEvidence(task);
+        const startup = node('section','check-block');
+        const result = node('section','check-block');
+        for (const [section,name] of [[startup,'Запуск в Kata'],[result,'Бизнес-проверка']]) {
+            section.setAttribute('role','group');
+            section.setAttribute('aria-label',name);
+            section.append(node('h4','',name));
+        }
+        const addMetric = (list,label,value) => {
+            const row = node('div','evidence-row');
+            row.append(node('dt','',label),node('dd','',value));
+            list.append(row);
+        };
+        const endpoints = node('dl','');
+        for (const [path,code] of [['GET /health',record?.health_status ?? record?.health],['GET /',record?.root_status ?? record?.root]]) {
+            if (Number.isInteger(code)) addMetric(endpoints,path,'HTTP ' + code);
+        }
+        startup.append(endpoints.childElementCount ? endpoints : node('p','','Нет ответов приложения'));
+        const outcome = business.failed ? 'Ошибка' : business.passed ? 'Пройдена' : 'Нет результата';
+        result.append(node('span','status-badge ' + (business.failed ? 'failed' : business.passed ? 'success' : ''),outcome));
+        if (business.check) {
+            if (business.check.name) result.append(node('p','',business.check.name));
+            const amounts = node('dl','');
+            for (const [label,amount] of [['Ожидалось',business.check.expected_kopecks],['Получено',business.check.actual_kopecks]]) {
+                addMetric(amounts,label,Number.isSafeInteger(amount) ? rubles.format(amount / 100) : '—');
+            }
+            result.append(amounts);
+        }
+        return [startup,result];
+    }
+    const stageLogs = {'Задача':['task','queue'], 'Разработка':['agent','generate'], 'Ревью':['review'],
+        'Проверка в Kata':['test'], 'Проверка в архивной песочнице':['test'], 'Сборка':['build'], 'Деплой':['deploy']};
+    let inspectedStage = null;
+    function stageLinks(task, name) {
+        const links = [];
+        const add = (title, href) => {
+            const link = node('a','',title + ' ↗');
+            link.href = href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            links.push(link);
+        };
+        if (['Разработка','Ревью'].includes(name)) {
+            const agents = task.swarm?.length ? task.swarm : [task.agent].filter(Boolean);
+            for (const agent of agents) {
+                if (name === 'Ревью' && agent.id !== 'reviewer') continue;
+                const ids = [...new Set([...(agent.conversation_ids ?? []), agent.conversation_id])]
+                    .filter(id => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id ?? ''));
+                ids.forEach((id,index) => {
+                    const attempt = ids.length > 1 ? ' · попытка ' + (index + 1) : '';
+                    add('OpenHands · ' + (roleNames[agent.id] ?? 'Агент') + attempt, 'http://127.0.0.1:8791/conversations/' + id);
+                });
+            }
+        }
+        if (name === 'Деплой' && /^[a-z0-9][a-z0-9-]*$/.test(task.component ?? '')) {
+            const base = 'https://console.platform.localhost:18443/catalog/default/component/' + task.component;
+            add('Компонент OpenChoreo',base);
+            const environments = new Set([
+                ...(task.deployments ?? []).map(d => d.environment), ...Object.keys(task.deployment_errors ?? {})
+            ]);
+            if (task.harness?.step === 'release') environments.add('development');
+            for (const env of environments) {
+                if (!['development','staging','production'].includes(env)) continue;
+                add('Релиз · ' + env,base + '/environments/release/' + env);
+                add('Логи · ' + env,base + '/runtime-logs?env=' + env);
+            }
+        }
+        el('stage-systems').replaceChildren(...links);
+    }
+    const narrowTimeline = matchMedia('(max-width:540px)');
+    function placeStageDetail() {
+        const panel = el('stage-detail');
+        const selected = el('stages').querySelector('.step-button[aria-pressed=true]');
+        if (narrowTimeline.matches && selected) selected.after(panel);
+        else el('stages').after(panel);
+    }
+    narrowTimeline.addEventListener('change',placeStageDetail);
+    function inspectStage(task, steps, name) {
+        const panel = el('stage-detail');
+        const step = steps.find(s => s.name === name);
+        panel.hidden = !step;
+        if (!step) return;
+        el('inspected-stage').textContent = stageLabel(step.name);
+        stageLinks(task,name);
+        const checkResults = el('check-results');
+        checkResults.hidden = name !== 'Проверка в Kata';
+        checkResults.replaceChildren(...(checkResults.hidden ? [] : kataResults(task)));
+        const rows = [];
+        const add = (label,value) => {
+            if (value == null || value === '') return;
+            const row = node('div','evidence-row');
+            row.append(node('dt','',label),node('dd','',value));
+            rows.push(row);
+        };
+        if (name === 'Задача') add('Постановка',task.prompt);
+        if (['Разработка','Ревью'].includes(name)) {
+            for (const role of task.swarm ?? []) {
+                if (name === 'Ревью' && role.id !== 'reviewer') continue;
+                const evidence = [roleStates[roleState(task,role)] ?? role.status,role.summary,role.artifact,
+                    role.sandbox_id && 'Песочница ' + role.sandbox_id].filter(Boolean).join(' · ');
+                add(roleNames[role.id] ?? role.id,evidence);
+            }
+        }
+        if (name.startsWith('Проверка в ')) {
+            const kata = name === 'Проверка в Kata';
+            const check = kata && task.kata_check;
+            const record = kata ? startupEvidence(task) : task.validation?.runtime === 'e2b' ? task.validation : null;
+            if (record) {
+                const phases = {requesting:'Запрошена песочница',waiting:'Запрос принят, ожидаем VM',assigned:'Назначен pod',
+                    checking:'Началась проверка /health и /',passed:'Приложение запущено',failed:'Проверка завершилась ошибкой'};
+                for (const event of check?.events ?? []) add(clock(event.time),phases[event.phase]);
+                add('Запрос песочницы',record.claim);
+                add('Узел',record.node);
+                add('Песочница',record.pod ?? record.sandbox_id);
+                add('Ядро',record.kernel);
+                if (!kata) {
+                    add('GET /health',record.health_status ?? record.health);
+                    add('GET /',record.root_status ?? record.root);
+                }
+                if (check?.error && taskFailure(task)?.stage !== name) add('Причина',check.error);
+            }
+        }
+        if (step.status === 'failed') {
+            const failure = taskFailure(task);
+            if (failure && (name !== 'Проверка в Kata' || failure.stage === name)) add('Причина',failure.reason);
+        }
+        if (name === 'Сборка') add('Образ',task.image);
+        if (name === 'Деплой') {
+            for (const d of task.deployments ?? []) add(d.environment,[d.release,labels[d.status] ?? d.status].filter(Boolean).join(' · '));
+        }
+        let events = (task.logs ?? []).filter(e => stageLogs[name]?.includes(e.stage));
+        if (name.startsWith('Проверка в ')) {
+            const provider = name === 'Проверка в Kata' ? 'kata' : 'e2b';
+            events = provider === 'kata' && task.kata_check ? [] : (task.logs ?? []).filter(e => ['test','agent'].includes(e.stage) && e.message?.toLowerCase().includes(provider));
+        }
+        for (const e of events.filter(e => e.message).slice(-8).reverse()) add(clock(e.time),e.message);
+        if (!rows.length && checkResults.hidden) add('Статус',step.status === 'pending' ? 'Этап ожидает запуска.' : 'Событий пока нет.');
+        el('stage-evidence').replaceChildren(...rows);
+        const tab = ({'Задача':'internals','Разработка':'code','Ревью':'diff','Деплой':'deploy','Сборка':'logs'})[name] ?? 'checks';
+        el('stage-more').href = '/?task=' + encodeURIComponent(task.id) + '&tab=' + tab;
+        el('stage-more').textContent = ({code:'Исходный код',diff:'Изменения кода',deploy:'Выпуски OpenChoreo',logs:'Полный журнал',
+            internals:'Карточка задачи',checks:'Все проверки'})[tab] + ' →';
+        for (const button of el('stages').querySelectorAll('button')) {
+            button.setAttribute('aria-pressed',String(button.dataset.stage === name));
+        }
+        placeStageDetail();
+    }
+    function activePhase(task) {
+        const run = task?.harness;
+        if (task?.kata_check?.status === 'running' && !taskFailure(task)) return 'Проверка в Kata';
+        if (task?.kata_check?.status === 'failed' && task.self_heal?.at(-1)?.status === 'repairing' &&
+                task.status === 'generating') return 'Разработка';
+        if (task?.status === 'generating' && !task.kata_check && ['e2b','kata-clh'].includes(task.agent_runtime) && task.files?.length && !task.validation) {
+            return task.agent_runtime === 'e2b' ? 'Проверка в архивной песочнице' : 'Проверка в Kata';
+        }
+        if (run?.status === 'running') {
+            if (['kata','sources','validated'].includes(run.step)) return 'Проверка в Kata';
+            if (run.step === 'release') {
+                return task.stages?.find(s => s.status === 'running' && ['Сборка','Деплой'].includes(s.name))?.name || 'Выпуск в OpenChoreo';
+            }
+            if (run.step === 'generate') return 'Генерация кода';
+        }
+        return task?.stages?.find(s => s.status === 'running')?.name;
+    }
+    function renderTask(task) {
+        const run = task?.harness;
+        const failure = taskFailure(task);
+        const url = task && '/?task=' + encodeURIComponent(task.id);
+        const deployed = runningEnvironment(task);
+        const eligible = task && ['draft','review'].includes(task.status)
+            && (task.status === 'draft' || ['qwen4','codex'].includes(task.model_provider));
+        const mode = el('harness-mode');
+        el('executors-label').textContent = task?.status === 'review' ? 'Исполнители' : 'Qwen4 · исполнители';
+        if (mode.dataset.task !== (task?.id ?? '')) {
+            mode.dataset.task = task?.id ?? '';
+            mode.value = task?.execution_mode === 'single' ? 'single' : 'swarm';
+            el('run-error').hidden = true;
+            el('diagnostics').open = false;
+            const params = new URLSearchParams(location.search);
+            inspectedStage = params.get('task') === task?.id ? params.get('stage') : null;
+        }
+        if (task?.database === 'postgres') mode.value = 'swarm';
+        mode.disabled = task?.status === 'review' || task?.database === 'postgres';
+        el('harness-form').hidden = !eligible || run?.status === 'running';
+        el('harness-form').querySelector('button').disabled = requests.has(task?.id);
+        document.querySelector('h1').textContent = task?.title ?? (selectedId ? 'Задача не найдена' : 'Поставьте первую задачу');
+        const badge = el('run-state');
+        const steps = (task?.stages ?? []).map(s => ({...s}));
+        const current = activePhase(task);
+        const development = steps.find(s => s.name === 'Разработка');
+        const check = task?.kata_check;
+        const runtime = check ? 'kata-clh' : task?.validation?.runtime ?? task?.agent_runtime;
+        if (development && ['kata-clh','e2b'].includes(runtime)) {
+            const name = runtime === 'kata-clh' ? 'Проверка в Kata' : 'Проверка в архивной песочнице';
+            const checkFailed = failure?.stage === name || check?.status === 'failed';
+            const checkPassed = check ? check.status === 'passed' : task.validation?.ok === true;
+            const checkActive = !failure && current === name && !checkPassed && !checkFailed;
+            if (checkActive || failure?.stage === name) {
+                for (const s of steps) {
+                    if (s.name === 'Ревью' && s.status === 'running') s.status = 'complete';
+                    if (s.name === 'Сборка' && ['running','failed'].includes(s.status)) s.status = 'pending';
+                }
+            }
+            if (check?.status === 'failed' && current === 'Разработка' && !failure) development.status = 'running';
+            else if (checkFailed || checkActive) development.status = 'complete';
+            steps.splice(steps.indexOf(development)+1,0,{name,status:checkFailed ? 'failed' :
+                checkActive ? 'running' : checkPassed ? 'complete' : 'pending'});
+        }
+        const kataStep = ['kata','validated','sources'].includes(run?.step);
+        if (run && !steps.some(s => s.name === 'Проверка в Kata')) {
+            const kataFailed = failure?.stage === 'Проверка в Kata';
+            const review = steps.find(s => s.name === 'Ревью');
+            if (review && ((kataFailed && review.status === 'failed') ||
+                    (kataStep && run.status === 'running' && review.status === 'running'))) {
+                review.status = 'complete';
+            }
+            const build = steps.findIndex(s => s.name === 'Сборка');
+            steps.splice(build < 0 ? steps.length : build,0,{name:'Проверка в Kata',status:kataFailed ? 'failed' :
+                run.kata ? 'complete' : kataStep && run.status === 'running' ? 'running' : 'pending'});
+        }
+        if (failure?.stage.startsWith('Выпуск в OpenChoreo')) {
+            const deploy = steps.find(s => s.name === 'Деплой');
+            if (deploy) deploy.status = 'failed';
+        }
+        const quality = steps.find(s => s.name === 'Проверка в Kata');
+        if (quality) {
+            const record = startupEvidence(task);
+            const business = businessEvidence(task);
+            if (business.failed) quality.status = 'failed';
+            else if (quality.status === 'complete') {
+                const started = (record?.health_status ?? record?.health) === 200 && (record?.root_status ?? record?.root) === 200;
+                if (started) quality.statusLabel = business.passed ? 'Проверки пройдены' : 'Запуск проверен';
+                else { quality.status = 'pending'; quality.statusLabel = 'Нет данных запуска'; }
+            }
+        }
+        const state = taskState(task,failure,current,deployed);
+        badge.textContent = state.label;
+        const tone = state.tone;
+        badge.className = 'status-badge ' + tone;
+        badge.closest('.task-hero').dataset.tone = tone;
+        const started = (task?.swarm ?? []).filter(r => r.status === 'running');
+        const workers = started.filter(r => roleState(task,r) === 'running');
+        const liveRoles = el('current-roles');
+        liveRoles.hidden = !started.length || !current || Boolean(failure);
+        liveRoles.textContent = (workers.length ? 'Сейчас работают · ' : 'Ожидают запуска · ') +
+            (workers.length ? workers : started).map(r => roleNames[r.id] ?? r.id).join(', ');
+        el('detail-link').hidden = !task;
+        el('open-release').hidden = !deployed;
+        el('diagnostics').hidden = !task;
+        el('flow').hidden = !steps.length && !failure;
+        if (task) {
+            const manualReview = task.status === 'review' && !eligible && !failure && run?.status !== 'running';
+            el('detail-link').textContent = manualReview ? 'Перейти к ревью' : 'Карточка задачи';
+            el('detail-link').href = url;
+            el('failure-log').href = url + '&tab=logs';
+            el('runtime-link').href = url + '&tab=runtime';
+            if (deployed) el('open-release').href = '/apps/' + encodeURIComponent(task.id) + '/' + deployed + '/';
+        }
+        el('failure').hidden = !failure;
+        el('failure-stage').textContent = failure?.stage ?? '';
+        el('failure-reason').textContent = failure?.reason ?? '';
+        const explanation = el('failure-explanation');
+        explanation.hidden = failure?.reason !== 'Invalid reviewer issue';
+        explanation.textContent = explanation.hidden ? '' : 'Агент ревью вернул замечание, которое не прошло проверку формата.';
+        const focusedStage = document.activeElement?.dataset.stage;
+        const focusedLink = document.activeElement?.closest('#stage-detail a')?.href;
+        const panel = el('stage-detail');
+        if (el('stages').contains(panel)) el('stages').after(panel);
+        el('stages').replaceChildren(...steps.map(s => {
+            const tone = ({complete:'success',running:'running',failed:'failed'})[s.status] ?? '';
+            const row = node('li','stage ' + s.status + ' ' + tone);
+            if (s.status === 'running' && !failure) row.setAttribute('aria-current','step');
+            const button = node('button','step-button');
+            button.type = 'button';
+            button.dataset.stage = s.name;
+            button.setAttribute('aria-controls','stage-detail');
+            button.setAttribute('aria-pressed','false');
+            button.onclick = () => {
+                inspectedStage = s.name;
+                const params = new URLSearchParams({task:task.id, stage:s.name});
+                history.replaceState(null,'','/control-center?' + params);
+                inspectStage(task,steps,s.name);
+            };
+            const station = stations[s.name];
+            const icon = node('span','stage-icon',station?.icon ?? '·');
+            icon.setAttribute('aria-hidden','true');
+            button.append(icon,node('span','stage-label',stageLabel(s.name)));
+            if (station) button.append(node('span','stage-operation',station.operation));
+            button.append(node('span','stage-status',s.statusLabel ?? (s.status === 'running' ? 'В работе' : labels[s.status] ?? s.status)));
+            row.append(button);
+            return row;
+        }));
+        const failedStep = failure && steps.find(s => failure.stage === s.name || failure.stage.startsWith(s.name + ' · ') ||
+            (s.name === 'Деплой' && failure.stage.startsWith('Выпуск в OpenChoreo')));
+        const selectedStep = steps.find(s => s.name === inspectedStage) ?? failedStep ?? steps.find(s => s.status === 'running');
+        inspectStage(task,steps,selectedStep?.name ?? (deployed ? 'Деплой' : undefined));
+        if (focusedStage) Array.from(el('stages').querySelectorAll('button')).find(b => b.dataset.stage === focusedStage)?.focus({preventScroll:true});
+        if (focusedLink) Array.from(panel.querySelectorAll('a')).find(a => a.href === focusedLink)?.focus({preventScroll:true});
+        el('roles').replaceChildren(...(task?.swarm ?? []).map(r => node('li',
+            'status-badge ' + ({done:'success',running:'running',failed:'failed',queued:'pending'})[roleState(task,r)],
+            (roleNames[r.id] ?? r.id) + ' · ' + (roleStates[roleState(task,r)] ?? r.status))));
+        el('agent-backend').textContent = run?.agent_backend ?? '';
+        el('kata-evidence').textContent = !check && run?.kata ? 'Kata · ядро ' + run.kata.kernel + ' · /health ' + run.kata.health + ' · / ' + run.kata.root : '';
+        const rows = (task?.logs ?? []).slice(-40).reverse().map(entry => {
+            const row = node('div','log-entry');
+            row.append(node('time','log-time',clock(entry.time)),node('span','log-agent',entry.stage),node('span','log-message',entry.message));
+            return row;
+        });
+        el('log').replaceChildren(...(rows.length ? rows : [node('p','muted','Событий пока нет.')]));
+    }
+    function selectTask(id) {
+        selectedId = id;
+        if (id && tasks.some(t => t.id === id)) sessionStorage.setItem('factory.selectedTask',id);
+        for (const button of el('task-list').children) {
+            button.classList.toggle('active',button.dataset.id === id);
+            button.setAttribute('aria-pressed',String(button.dataset.id === id));
+        }
+        el('task-picker').value = Array.from(el('task-picker').options).some(o => o.value === id) ? id : '';
+        if (el('task-picker').value) el('task-picker').querySelector('option[value=""]')?.remove();
+        renderTask(tasks.find(t => t.id === id));
+    }
+    function chooseTask(id) {
+        history.replaceState(null,'','/control-center?task=' + encodeURIComponent(id));
+        selectTask(id);
+    }
+    el('task-picker').onchange = e => chooseTask(e.target.value);
+    const filterNames = {active:'В работе',failed:'Со сбоем',review:'На ревью',draft:'Черновики',released:'Развёрнуты'};
+    function taskGroup(task) {
+        if (taskFailure(task)) return 'failed';
+        if (task.harness?.status === 'running' || task.kata_check?.status === 'running' ||
+            ['queued','generating','building','deploying'].includes(task.status)) return 'active';
+        if (task.status === 'review' || task.status === 'draft') return task.status;
+        return runningEnvironment(task) ? 'released' : '';
+    }
+    function renderTaskList() {
+        const query = el('task-search').value.trim().toLocaleLowerCase('ru');
+        const counts = new Map();
+        for (const t of tasks) counts.set(t.title,(counts.get(t.title) ?? 0)+1);
+        const filter = el('task-filter');
+        const countsByGroup = new Map();
+        const matches = tasks.filter(t => {
+            const group = taskGroup(t);
+            countsByGroup.set(group,(countsByGroup.get(group) ?? 0)+1);
+            return (!filter.value || group === filter.value) && (t.title + ' ' + t.id).toLocaleLowerCase('ru').includes(query);
+        });
+        for (const [group,label] of Object.entries(filterNames)) {
+            let option = filter.querySelector('[value="' + group + '"]');
+            if (!option) { option = new Option(label,group); filter.add(option); }
+            const count = countsByGroup.get(group) ?? 0;
+            const text = label + ' · ' + count;
+            if (option.text !== text) option.text = text;
+            option.disabled = !count && !option.selected;
+        }
+        const options = [];
+        const items = matches.map(t => {
+            const item = node('button','pipeline-item');
+            item.type = 'button';
+            item.dataset.id = t.id;
+            const failed = taskFailure(t);
+            const active = activePhase(t);
+            const released = runningEnvironment(t);
+            const state = taskState(t,failed,active,released);
+            const label = released ? state.label : failed ? 'Сбой · ' + failed.stage : active ? 'Этап · ' + state.label : state.label;
+            const title = counts.get(t.title) > 1 ? t.title + ' · ' + t.id : t.title;
+            item.append(node('span','pipeline-title',t.title));
+            if (counts.get(t.title) > 1) item.append(node('small','pipeline-id','ID ' + t.id));
+            item.append(node('span','status-badge ' + state.tone,label));
+            item.classList.toggle('active',t.id === selectedId);
+            item.setAttribute('aria-pressed',String(t.id === selectedId));
+            item.onclick = () => chooseTask(t.id);
+            options.push(new Option(title + ' · ' + label,t.id));
+            return item;
+        });
+        if (!matches.some(t => t.id === selectedId)) {
+            const prompt = new Option(matches.length ? 'Выберите задачу' : 'Задач нет','');
+            prompt.disabled = true;
+            options.unshift(prompt);
+        }
+        el('task-picker').replaceChildren(...options);
+        el('task-picker').value = matches.some(t => t.id === selectedId) ? selectedId : '';
+        el('task-picker').disabled = !matches.length;
+        el('task-list').replaceChildren(...items);
+        el('no-matches').hidden = (!query && !filter.value) || matches.length > 0;
+        el('task-count').textContent = query || filter.value ? matches.length + ' / ' + tasks.length : tasks.length;
+    }
+    el('task-search').oninput = renderTaskList;
+    el('task-filter').onchange = () => {
+        renderTaskList();
+        if (!el('task-picker').value) {
+            const first = el('task-list').firstElementChild;
+            if (first) chooseTask(first.dataset.id);
+        }
+    };
+    function renderTasks() {
+        const focusId = document.activeElement?.dataset.id;
+        const previousId = sessionStorage.getItem('factory.selectedTask');
+        selectedId ??= tasks.some(t => t.id === previousId) ? previousId : tasks[0]?.id;
+        renderTaskList();
+        selectTask(selectedId);
+        if (focusId) Array.from(el('task-list').children).find(item => item.dataset.id === focusId)?.focus({preventScroll:true});
+    }
+    async function read(path) {
+        const response = await fetch(path,{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
+        if (!response.ok) throw new Error(String(response.status));
+        return response.json();
+    }
+    let previousTasks;
+    let lastSync;
+    let nextListRefresh = 0;
+    async function refreshTasks() {
+        try {
+            if (Date.now() >= nextListRefresh) {
+                nextListRefresh = Date.now() + 10000;
+                const list = await read('/api/tasks');
+                if (!Array.isArray(list)) throw new Error();
+                const snapshot = JSON.stringify(list);
+                if (snapshot !== previousTasks) {
+                    tasks = list;
+                    renderTasks();
+                    previousTasks = snapshot;
+                }
+            } else {
+                const selected = tasks.find(t => t.id === selectedId);
+                const busy = selected && (['queued','generating','building','deploying'].includes(selected.status) ||
+                    selected.harness?.status === 'running' || selected.kata_check?.status === 'running');
+                if (!busy || document.hidden) return;
+                const detail = await read('/api/tasks/' + encodeURIComponent(selected.id));
+                if (detail.id !== selected.id) throw new Error();
+                if (JSON.stringify(detail) !== JSON.stringify(selected)) {
+                    tasks = tasks.map(t => t.id === detail.id ? detail : t);
+                    previousTasks = undefined;
+                    renderTasks();
+                }
+            }
+            lastSync = clock(Date.now());
+            const updated = 'Обновлено в ' + lastSync;
+            if (el('connection').textContent !== updated) el('connection').textContent = updated;
+            el('connection').dataset.offline = 'false';
+        } catch {
+            el('connection').textContent = lastSync ? 'Нет связи · данные на ' + lastSync : 'Не удалось загрузить задачи';
+            el('connection').dataset.offline = 'true';
+            if (!lastSync) {
+                document.querySelector('h1').textContent = 'Список задач недоступен';
+                el('run-state').textContent = 'Нет связи';
+            }
+        } finally { setTimeout(refreshTasks,1000); }
+    }
+    const checks = new Map(['Qwen4','OpenHands','Оркестратор выпуска','Kata Agent Sandbox','OpenChoreo'].map(name => [name,'unknown']));
+    function availability(value) { return value == null ? 'unknown' : value ? 'ready' : 'unavailable'; }
+    function renderHealth() {
+        const counts = {unknown:0,unready:0};
+        el('health').replaceChildren(...Array.from(checks,([name,state]) => {
+            if (state === 'unknown') counts.unknown++;
+            else if (!['available','ready','running'].includes(state)) counts.unready++;
+            const row = node('div','health-item');
+            row.append(node('span','health-name',name),node('span','health-status ' + statusClass(state),labels[state] ?? state));
+            return row;
+        }));
+        const summary = el('health-summary');
+        const issues = [];
+        if (counts.unready) issues.push('Не готовы · ' + counts.unready);
+        if (counts.unknown) issues.push('Нет данных · ' + counts.unknown);
+        summary.textContent = issues.join(' / ') || 'Все готовы';
+        summary.className = 'monitor-state ' + (counts.unready ? 'failed' : counts.unknown ? 'pending' : 'success');
+    }
+    async function pollHealth(path,update) {
+        let data;
+        try { data = await read(path); } catch { /* Missing checks are displayed as unknown. */ }
+        update(data);
+        renderHealth();
+        setTimeout(() => pollHealth(path,update),10000);
+    }
+    if (location.protocol !== 'file:') {
+        refreshTasks();
+        pollHealth('/api/status',data => {
+            checks.set('Qwen4',availability(data?.qwen4_model?.available));
+            checks.set('OpenChoreo',data?.components?.find(c => c.name === 'OpenChoreo')?.status ?? 'unknown');
+        });
+        pollHealth('/api/harness/status',data => {
+            checks.set('OpenHands',availability(data?.openhands));
+            checks.set('Оркестратор выпуска',availability(data?.installed));
+            checks.set('Kata Agent Sandbox',data?.kata_ready_replicas == null ? 'unknown' : data.kata_ready_replicas > 0 ? 'ready' : 'pending');
+        });
+    }
+    </script>
+</body>
+</html>

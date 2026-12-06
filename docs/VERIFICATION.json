@@ -1,0 +1,59 @@
+{
+  "verified_at": "2026-11-18T20:36:32.500489+00:00",
+  "task_id": "e25c2a1ce185",
+  "agent": {
+    "name": "OpenHands",
+    "model": "openai/qwen3:4b-instruct"
+  },
+  "validation": {
+    "ok": true,
+    "health_status": 200,
+    "runtime": "agent-substrate-gvisor",
+    "actor": "check-0a8a46a2e9de45c3aa7c",
+    "atespace": "factory"
+  },
+  "components": [
+    {
+      "name": "OpenChoreo",
+      "status": "ready"
+    },
+    {
+      "name": "Agent Substrate",
+      "status": "ready"
+    },
+    {
+      "name": "OpenHands",
+      "status": "ready"
+    }
+  ],
+  "deployments": [
+    {
+      "environment": "development",
+      "release": "factory-live-e25c2a-64cd84b689",
+      "health_status": 200,
+      "health_body": "{\"status\": \"ok\"}",
+      "root_status": 200,
+      "root_bytes": 264,
+      "url": "http://e25c2a1ce185-development.localhost:8788/"
+    },
+    {
+      "environment": "staging",
+      "release": "factory-live-e25c2a-64cd84b689",
+      "health_status": 200,
+      "health_body": "{\"status\": \"ok\"}",
+      "root_status": 200,
+      "root_bytes": 264,
+      "url": "http://e25c2a1ce185-staging.localhost:8788/"
+    },
+    {
+      "environment": "production",
+      "release": "factory-live-e25c2a-64cd84b689",
+      "health_status": 200,
+      "health_body": "{\"status\": \"ok\"}",
+      "root_status": 200,
+      "root_bytes": 264,
+      "url": "http://e25c2a1ce185-production.localhost:8788/"
+    }
+  ],
+  "remote_internet_test": "deferred by user"
+}

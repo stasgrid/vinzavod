@@ -1,0 +1,1 @@
+{"spec":{"template":{"spec":{"hostAliases":[{"ip":"10.96.0.1","hostnames":["kubernetes.default.svc.cluster.local"]}]}}}}

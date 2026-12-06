@@ -1,0 +1,16 @@
+[package]
+name = "change-factory"
+version = "0.1.0"
+description = "Change factory: plans, checks and replays changes to support automation"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"

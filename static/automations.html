@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Автоматизации</title>
+  <style>
+    @font-face { font-family: Manrope; src: url("/static/manrope.ttf") format("truetype"); font-weight: 200 800; }
+    :root {
+      --background: #1b1b1b; --surface: #222222; --paper: #262626; --ink: #f4f4f4; --muted: #a4a4a4;
+      --line: #3a3a3a; --green: #26d07c; --amber: #ffb547; --red: #ff5d6c; --violet: #8b7bff;
+      --mint: rgba(38,208,124,.12); --amber-soft: rgba(255,181,71,.12); --red-soft: rgba(255,93,108,.12);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--ink); font: 14px/1.5 Manrope, system-ui, sans-serif; }
+    a { color: var(--green); }
+    header { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+    header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    header nav { display: flex; gap: 16px; margin-left: auto; }
+    header nav a { color: var(--muted); text-decoration: none; }
+    header nav a:hover { color: var(--ink); }
+    main { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; max-width: 1480px; margin: 0 auto; padding: 24px; }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; padding: 16px; } }
+    aside, section { min-width: 0; }
+    .panel { background: var(--surface); border: 1px solid var(--line); padding: 16px; }
+    .panel + .panel { margin-top: 16px; }
+    h2 { margin: 0 0 12px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    label { display: block; color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
+    input[type=text], textarea, select { width: 100%; padding: 7px 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); font: inherit; }
+    textarea.code { font: 12px/1.45 ui-monospace, monospace; min-height: 320px; resize: vertical; }
+    button { margin-top: 10px; padding: 8px 14px; border: 0; background: var(--green); color: #0d1a13; font: inherit; font-weight: 700; cursor: pointer; }
+    button.secondary { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+    button.danger { background: var(--red); color: #1a0d0f; }
+    button:disabled { opacity: .5; cursor: progress; }
+    :focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+    .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+    .error { color: var(--red); margin: 8px 0 0; white-space: pre-wrap; }
+    .list { display: flex; flex-direction: column; gap: 6px; }
+    .item { width: 100%; text-align: left; padding: 9px 10px; background: var(--paper); color: var(--ink); border: 1px solid transparent; margin: 0; font-weight: 400; }
+    .item[aria-current="true"] { border-color: var(--green); }
+    .item small { display: block; color: var(--muted); }
+    .tool { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+    .tool span.name { flex: 1; overflow-wrap: anywhere; }
+    .tag { font-size: 11px; padding: 0 6px; border: 1px solid var(--line); color: var(--muted); }
+    .tag.writes { color: var(--amber); border-color: var(--amber); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+    .row > * { flex: 1; min-width: 140px; }
+    .graph { width: 100%; overflow-x: auto; background: var(--paper); padding: 8px 0; }
+    .graph text { fill: var(--ink); font: 12px Manrope, system-ui, sans-serif; }
+    .graph text.kind { fill: var(--muted); font-size: 11px; }
+    .graph text.edge { fill: var(--muted); font-size: 11px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tabs button { margin: 0; }
+    .tabs button[aria-pressed="true"] { background: var(--ink); color: var(--background); }
+    .status { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); }
+    .status.succeeded { color: var(--green); border-color: var(--green); }
+    .status.waiting_approval { color: var(--amber); border-color: var(--amber); }
+    .status.failed { color: var(--red); border-color: var(--red); }
+    .approval { border-left: 3px solid var(--amber); background: var(--amber-soft); padding: 12px; margin-top: 12px; }
+    .approval .row button { flex: 0; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+    th { color: var(--muted); font-size: 12px; }
+    pre { margin: 0; white-space: pre-wrap; font: 12px ui-monospace, monospace; color: var(--muted); max-height: 160px; overflow: auto; }
+    .webhook { font-family: ui-monospace, monospace; font-size: 12px; background: var(--paper); padding: 6px 8px; overflow-wrap: anywhere; }
+    .empty { color: var(--muted); }
+    .hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }
+    .hero div { background: var(--paper); padding: 14px; border-top: 3px solid var(--green); }
+    .hero b { display: block; font-size: 28px; font-weight: 700; line-height: 1.1; }
+    .hero span { color: var(--muted); font-size: 12px; }
+    .warn { border-left: 3px solid var(--amber); background: var(--amber-soft); padding: 8px 12px; margin-top: 10px; }
+    .chip { display: inline-block; padding: 1px 8px; margin: 2px 4px 2px 0; background: var(--paper); border: 1px solid var(--line); font-size: 12px; }
+      details summary { cursor: pointer; color: var(--muted); margin-top: 6px; }
+    details input, details textarea, .refine textarea { width: 100%; padding: 7px 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); font: inherit; }
+    .refine { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Автоматизации</h1>
+    <nav><a href="/map">Живая карта</a><a href="/process">Process mining</a><a href="/changes">Изменения автоматизации</a><a href="/">Кабинет</a></nav>
+  </header>
+  <main>
+    <aside>
+      <form class="panel" id="design-form">
+        <h2>Автоматизация словами</h2>
+        <label for="design-request">Что автоматизировать</label>
+        <textarea id="design-request" rows="4" required placeholder="Когда обращение по квоте ждёт решения больше 3 часов — спросить владельца и создать задачу в трекере"></textarea>
+        <label for="design-log">Проверить на истории (журнал process mining)</label>
+        <select id="design-log"><option value="">— без проверки —</option></select>
+        <button type="submit" id="design-submit">Собрать</button>
+        <p class="hint">Модель собирает workflow только из подключённых систем; правила центра проверяют его до показа.</p>
+        <p class="error" id="design-error" hidden></p>
+      </form>
+      <div class="panel">
+        <h2>Workflow</h2>
+        <div class="list" id="workflows"><p class="empty">Загрузка…</p></div>
+        <button type="button" id="new-workflow" class="secondary">Новый workflow</button>
+      </div>
+      <div class="panel">
+        <h2>Каталог автоматизаций</h2>
+        <div class="list" id="templates"><p class="empty">Загрузка…</p></div>
+        <p class="hint">Готовые автоматизации центра и команд: выберите, примените к месту своего процесса и проверьте на истории.</p>
+      </div>
+      <div class="panel">
+        <h2>Системы (MCP-серверы)</h2>
+        <div id="servers"><p class="empty">Загрузка…</p></div>
+      </div>
+      <form class="panel" id="server-form">
+        <h2>Подключить систему</h2>
+        <label for="server-name">Имя (латиница)</label><input id="server-name" type="text" placeholder="tracker" required>
+        <label for="server-url">Адрес MCP (Streamable HTTP)</label><input id="server-url" type="text" placeholder="https://mcp.example/mcp" required>
+        <div class="row">
+          <div><label for="server-secret">Секрет токена</label><input id="server-secret" type="text" placeholder="TRACKER_KEY"></div>
+          <div><label for="server-owner">Владелец</label><input id="server-owner" type="text" placeholder="ITSM"></div>
+        </div>
+        <p class="hint">Значение секрета хранится в secrets.env движка (права 600), здесь указывается только его имя.</p>
+        <button type="submit">Подключить</button>
+        <p class="error" id="server-error" hidden></p>
+      </form>
+      <form class="panel" id="key-form">
+        <h2>Агенты: доступ к центру по MCP</h2>
+        <p class="hint">Ассистенты команд (Claude, GigaChat, ассистент Stormbpmn) подключаются к центру как к MCP-серверу: находки, черновики workflow, запросы в фабрику изменений.</p>
+        <div id="keys"><p class="empty">Загрузка…</p></div>
+        <label for="key-name">Имя клиента</label><input id="key-name" type="text" placeholder="assistant-itsm" maxlength="80" required>
+        <label class="tool"><input id="key-write" type="checkbox"><span class="name">Право write: запускать workflow и отправлять запросы в фабрику</span></label>
+        <button type="submit">Выдать ключ</button>
+        <div id="key-issued" hidden></div>
+        <p class="error" id="key-error" hidden></p>
+      </form>
+    </aside>
+    <section id="detail"><div class="panel"><p class="empty">Выберите workflow или создайте новый.</p></div></section>
+  </main>
+  <script>
+  "use strict";
+  const state = { workflows: [], servers: {}, templates: [], selected: null, execution: null, tab: "graph", admin: true };
+  const PLACE_KIND = { activity: "шаг", transition: "переход", handoff: "передача между командами" };
+  const detail = document.getElementById("detail");
+  const KIND = { http: "HTTP", condition: "Условие", set: "Поля", approval: "Согласование", notify: "Уведомление", mcp: "MCP", change_request: "Фабрика изменений", wait: "Ожидание" };
+  const STATUS = { succeeded: "Выполнено", waiting_approval: "Ждёт согласования", failed: "Ошибка", running: "Выполняется", waiting_timer: "Ждёт таймера" };
+  const TEMPLATE = {
+    id: "new-workflow", name: "Новый workflow", trigger: { kind: "webhook" }, start: "check",
+    nodes: [
+      { id: "check", kind: "condition", rule: { left: "{{ trigger.body.wait_minutes }}", op: "gt", right: 120 }, then: "ask", else: null },
+      { id: "ask", kind: "approval", message: "Эскалировать тикет {{ trigger.body.case_id }}?", then: "escalate", else: null },
+      { id: "escalate", kind: "change_request", text: "Тикеты, которые ждут больше 2 часов после маршрутизации, эскалировать дежурному", next: null }
+    ]
+  };
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) { if (k === "class") node.className = v; else node.setAttribute(k, v); }
+    for (const child of children) node.append(child instanceof Node ? child : document.createTextNode(String(child ?? "")));
+    return node;
+  }
+  function svg(tag, attrs = {}, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  async function api(path, options = {}) {
+    const response = await fetch(path, options);
+    if (response.status === 401) { location.href = "/auth/login?next=/automations"; throw new Error("Требуется вход"); }
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.detail || `Ошибка ${response.status}`);
+    return body;
+  }
+  const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const when = ms => ms ? new Date(ms).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "medium" }) : "—";
+
+  function triggerText(t) {
+    if (t.kind === "webhook") return t.dedupe_key ? "вебхук без повторов" : "вебхук";
+    if (t.kind === "schedule") return `каждые ${t.every_minutes} мин`;
+    if (t.kind === "daily") return `ежедневно в ${t.at}${t.weekdays_only ? " по будням" : ""}`;
+    return "вручную";
+  }
+
+  function successors(node) {
+    return [["then", node.then], ["else", node.else], ["", node.next], ["error", node.on_error]].filter(([, t]) => t);
+  }
+
+  /// Left-to-right layout by distance from the start; edges labelled да/нет.
+  function graph(workflow, execution) {
+    const byId = Object.fromEntries(workflow.nodes.map(n => [n.id, n]));
+    const level = { [workflow.start]: 0 };
+    const queue = [workflow.start];
+    while (queue.length) {
+      const id = queue.shift();
+      for (const [, target] of successors(byId[id] || {})) if (byId[target] && level[target] === undefined) { level[target] = level[id] + 1; queue.push(target); }
+    }
+    workflow.nodes.forEach(n => { if (level[n.id] === undefined) level[n.id] = 0; });
+    const columns = {};
+    workflow.nodes.forEach(n => (columns[level[n.id]] ||= []).push(n.id));
+    const W = 170, H = 56, GX = 70, GY = 34, pos = {};
+    let height = 0;
+    for (const [col, ids] of Object.entries(columns)) ids.forEach((id, i) => {
+      pos[id] = { x: 70 + col * (W + GX), y: 20 + i * (H + GY) }; height = Math.max(height, pos[id].y + H + 20);
+    });
+    const width = 70 + (Math.max(0, ...Object.keys(columns).map(Number)) + 1) * (W + GX);
+    const done = new Set((execution?.steps || []).filter(s => s.ok).map(s => s.node));
+    const failed = new Set((execution?.steps || []).filter(s => !s.ok).map(s => s.node));
+    const root = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Граф workflow" });
+    const defs = svg("defs"), marker = svg("marker", { id: "arr", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+    marker.append(svg("path", { d: "M0,0 L10,5 L0,10 z", fill: "#a4a4a4" })); defs.append(marker); root.append(defs);
+    // trigger
+    const first = pos[workflow.start];
+    if (first) {
+      root.append(svg("circle", { cx: 30, cy: first.y + H / 2, r: 16, fill: "#262626", stroke: "#26d07c" }));
+      root.append(svg("text", { x: 30, y: first.y + H / 2 + 4, "text-anchor": "middle", class: "kind" }, "▶"));
+      root.append(svg("path", { d: `M46,${first.y + H / 2} L${first.x},${first.y + H / 2}`, stroke: "#a4a4a4", fill: "none", "marker-end": "url(#arr)" }));
+    }
+    for (const node of workflow.nodes) for (const [label, target] of successors(node)) {
+      const a = pos[node.id], b = pos[target]; if (!a || !b) continue;
+      const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
+      const taken = done.has(node.id) && (done.has(target) || failed.has(target) || execution?.waiting === target);
+      root.append(svg("path", { d: x2 > x1 ? `M${x1},${y1} C${x1 + GX / 2},${y1} ${x2 - GX / 2},${y2} ${x2},${y2}` : `M${a.x + W / 2},${a.y + H} C${a.x + W / 2},${a.y + H + 40} ${b.x + W / 2},${b.y + H + 40} ${b.x + W / 2},${b.y + H}`,
+        fill: "none", stroke: taken ? "#26d07c" : label === "error" ? "#ff5d6c" : "#a4a4a4", "stroke-width": taken ? "2.5" : "1.2",
+        "stroke-dasharray": label === "error" ? "5 4" : "none", "marker-end": "url(#arr)" }));
+      if (label) root.append(svg("text", { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 6, class: "edge", "text-anchor": "middle" }, label === "then" ? "да" : label === "else" ? "нет" : "сбой"));
+    }
+    for (const node of workflow.nodes) {
+      const p = pos[node.id];
+      const color = failed.has(node.id) ? "#ff5d6c" : execution?.waiting === node.id ? "#ffb547" : done.has(node.id) ? "#26d07c" : node.kind === "approval" ? "#8b7bff" : "#3a3a3a";
+      const box = svg("rect", { x: p.x, y: p.y, width: W, height: H, fill: "#222222", stroke: color, "stroke-width": color === "#3a3a3a" ? "1" : "2" });
+      box.append(svg("title", {}, JSON.stringify(node, null, 2)));
+      root.append(box);
+      root.append(svg("text", { x: p.x + 10, y: p.y + 20, class: "kind" }, KIND[node.kind] || node.kind));
+      const label = node.kind === "mcp" ? `${node.server}/${node.tool}` : node.kind === "wait" ? `${node.minutes} мин · ${node.id}` : node.id;
+      root.append(svg("text", { x: p.x + 10, y: p.y + 40 }, label.length > 22 ? label.slice(0, 21) + "…" : label));
+    }
+    return el("div", { class: "graph" }, root);
+  }
+
+  async function refresh() {
+    [state.workflows, state.servers, state.templates] = await Promise.all([api("/api/workflows"), api("/api/workflows/servers"), api("/api/templates").catch(() => [])]);
+    renderLists();
+  }
+
+  function renderLists() {
+    const list = document.getElementById("workflows");
+    list.replaceChildren(...(state.workflows.length ? state.workflows.map(w => {
+      const status = w.last_execution ? ` · ${STATUS[w.last_execution.status] || w.last_execution.status}` : "";
+      const button = el("button", { class: "item", type: "button", "aria-current": String(w.id === state.selected) },
+        w.name, el("small", {}, `${w.disabled ? "на паузе · " : ""}${triggerText(w.trigger)} · узлов: ${w.nodes}${status}`));
+      button.addEventListener("click", () => select(w.id));
+      return button;
+    }) : [el("p", { class: "empty" }, "Workflow пока нет")]));
+    const templates = document.getElementById("templates");
+    templates.replaceChildren(...(state.templates.length ? state.templates.map(t => {
+      const button = el("button", { class: "item", type: "button", "aria-current": String(state.selected === `template:${t.id}`) },
+        t.name, el("small", {}, `${t.places.map(p => PLACE_KIND[p] || p).join(", ")} · ${t.builtin ? "центр" : (t.author || "команда")} · используют: ${t.uses}`));
+      button.addEventListener("click", () => templateView(t));
+      return button;
+    }) : [el("p", { class: "empty" }, "Каталог пуст")]));
+    const servers = document.getElementById("servers");
+    const names = Object.keys(state.servers);
+    servers.replaceChildren(...(names.length ? names.map(name => {
+      const server = state.servers[name];
+      const refreshButton = el("button", { type: "button", class: "secondary" }, "Обновить каталог");
+      const problem = el("p", { class: "error", hidden: "" });
+      refreshButton.addEventListener("click", async () => {
+        refreshButton.disabled = true;
+        try { await api(`/api/workflows/servers/${encodeURIComponent(name)}/refresh`, { method: "POST" }); await refresh(); }
+        catch (e) { problem.textContent = e.message; problem.hidden = false; refreshButton.disabled = false; }
+      });
+      const tools = Object.entries(server.tools).map(([tool, info]) => {
+        const toggle = el("input", { type: "checkbox", "aria-label": `Разрешить ${tool}` });
+        toggle.checked = info.allowed;
+        if (!state.admin) toggle.disabled = true;
+        toggle.addEventListener("change", () => api(`/api/workflows/servers/${encodeURIComponent(name)}/tools/${encodeURIComponent(tool)}`, json("POST", { allowed: toggle.checked })).then(refresh));
+        return el("label", { class: "tool" }, toggle, el("span", { class: "name", title: info.description || "" }, tool),
+          el("span", { class: `tag${info.writes ? " writes" : ""}` }, info.writes ? "изменяет" : "чтение"));
+      });
+      return el("div", { class: "panel" }, el("b", {}, name), el("div", { class: "hint" }, `${server.owner || "владелец не указан"} · ${server.url}`),
+        ...(tools.length ? tools : [el("p", { class: "hint" }, "Каталог ещё не загружен")]), state.admin ? refreshButton : "", problem);
+    }) : [el("p", { class: "empty" }, "Системы ещё не подключены")]));
+  }
+
+  async function refreshKeys() {
+    const keys = await api("/api/mcp/keys");
+    const list = document.getElementById("keys");
+    list.replaceChildren(...(keys.length ? keys.map(key => {
+      const revoke = el("button", { type: "button", class: "secondary" }, "Отозвать");
+      revoke.addEventListener("click", async () => {
+        if (!confirm(`Отозвать ключ «${key.name}»? Клиент сразу потеряет доступ.`)) return;
+        revoke.disabled = true;
+        try { await fetch(`/api/mcp/keys/${encodeURIComponent(key.name)}`, { method: "DELETE" }); await refreshKeys(); }
+        catch (e) { revoke.disabled = false; }
+      });
+      const when = new Date(key.created_at * 1000).toLocaleDateString("ru-RU");
+      return el("div", { class: "tool" }, el("span", { class: "name" }, key.name),
+        el("span", { class: `tag${key.scopes.includes("write") ? " writes" : ""}` }, key.scopes.includes("write") ? "write" : "чтение"),
+        el("small", { class: "hint" }, `${key.created_by || "—"} · ${when}`), revoke);
+    }) : [el("p", { class: "empty" }, "Ключей пока нет")]));
+  }
+
+  document.getElementById("key-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const problem = document.getElementById("key-error"), issued = document.getElementById("key-issued");
+    problem.hidden = true; issued.hidden = true;
+    const name = document.getElementById("key-name").value.trim();
+    const scopes = document.getElementById("key-write").checked ? ["read", "write"] : ["read"];
+    try {
+      const key = await api("/api/mcp/keys", json("POST", { name, scopes }));
+      const token = el("input", { type: "text", readonly: "", "aria-label": "Ключ доступа" });
+      token.value = key.token;
+      token.addEventListener("focus", () => token.select());
+      const config = el("pre", { class: "hint" });
+      config.textContent = JSON.stringify({ mcpServers: { "software-factory": { type: "http", url: `${location.origin}/mcp`, headers: { Authorization: "Bearer <ключ>" } } } }, null, 2);
+      issued.replaceChildren(el("div", { class: "warn" }, "Ключ показан один раз: сохраните его в хранилище секретов клиента."), token,
+        el("p", { class: "hint" }, "Подключение клиента:"), config);
+      issued.hidden = false;
+      document.getElementById("key-name").value = "";
+      await refreshKeys();
+    } catch (e) { problem.textContent = e.message; problem.hidden = false; }
+  });
+
+  async function select(id, execution) {
+    state.selected = id; state.execution = execution || null; renderLists();
+    if (!id) return;
+    try {
+      const [shown, executions] = await Promise.all([api(`/api/workflows/${id}`), api(`/api/workflows/${id}/executions`)]);
+      if (!state.execution && executions.length) state.execution = await api(`/api/workflows/executions/${executions[0].id}`);
+      render(shown, executions);
+    } catch (e) { detail.replaceChildren(el("div", { class: "panel" }, el("p", { class: "error" }, e.message))); }
+  }
+
+  function render(shown, executions) {
+    const workflow = shown.workflow, execution = state.execution;
+    const editor = el("textarea", { class: "code", spellcheck: "false", "aria-label": "Описание workflow (JSON)" });
+    editor.value = JSON.stringify(workflow, null, 2);
+    const problem = el("p", { class: "error", hidden: "" });
+    const save = el("button", { type: "button" }, "Сохранить");
+    save.addEventListener("click", () => saveWorkflow(editor.value, problem, save));
+    const input = el("textarea", { rows: "3", "aria-label": "Входные данные запуска (JSON)" });
+    input.value = workflow.trigger.kind === "webhook" ? JSON.stringify({ body: {} }) : "{}";
+    const run = el("button", { type: "button" }, "Запустить");
+    run.addEventListener("click", async () => {
+      run.disabled = true;
+      try {
+        const done = await api(`/api/workflows/${workflow.id}/run`, json("POST", { input: JSON.parse(input.value || "{}") }));
+        await select(workflow.id, done);
+      } catch (e) { problem.textContent = e.message; problem.hidden = false; run.disabled = false; }
+    });
+    const toProcess = el("button", { type: "button", class: "secondary" }, "Исполнения → process mining");
+    toProcess.addEventListener("click", async () => {
+      try { const log = await api(`/api/workflows/${workflow.id}/process-log`, { method: "POST" }); location.href = `/process?log=${encodeURIComponent(log.id)}`; }
+      catch (e) { problem.textContent = e.message; problem.hidden = false; }
+    });
+    let publish = "";
+    if (workflow.anchor) {
+      publish = el("button", { type: "button", class: "secondary" }, "Опубликовать в каталог");
+      publish.addEventListener("click", async () => {
+        publish.disabled = true;
+        try {
+          const t = await api(`/api/workflows/${encodeURIComponent(workflow.id)}/publish`, json("POST", { name: workflow.name }));
+          state.templates = await api("/api/templates"); renderLists();
+          publish.textContent = `В каталоге: ${t.name}`;
+        } catch (e) { problem.textContent = e.message; problem.hidden = false; publish.disabled = false; }
+      });
+    }
+    const toggle = el("button", { type: "button", class: "secondary" }, workflow.disabled ? "Включить" : "Поставить на паузу");
+    toggle.addEventListener("click", async () => {
+      toggle.disabled = true;
+      try { await api(`/api/workflows/${encodeURIComponent(workflow.id)}/enabled`, json("POST", { enabled: !!workflow.disabled })); await refresh(); await select(workflow.id); }
+      catch (e) { problem.textContent = e.message; problem.hidden = false; toggle.disabled = false; }
+    });
+    const head = el("div", { class: "panel" }, el("h2", {}, workflow.name),
+      el("p", { class: "hint" }, `${workflow.disabled ? "На паузе: вебхук и расписание не запускают workflow · " : ""}Триггер: ${triggerText(workflow.trigger)} · `, toggle),
+      graph(workflow, execution),
+      shown.webhook ? el("div", {}, el("label", {}, "Вебхук для внешних систем (POST JSON)"), el("div", { class: "webhook" }, location.origin + shown.webhook)) : "",
+      el("div", { class: "row" }, el("div", {}, el("label", {}, "Входные данные запуска"), input), el("div", { style: "flex:0" }, run), el("div", { style: "flex:0" }, toProcess)),
+      workflow.anchor ? el("p", { class: "hint" }, `На карте: `, el("a", { href: `/map?log=${encodeURIComponent(workflow.anchor.log)}` }, workflow.anchor.log), " · ", publish) : "",
+      problem);
+    const parts = [head];
+    if (execution) parts.push(executionPanel(workflow, execution));
+    parts.push(el("div", { class: "panel" }, el("h2", {}, "Исполнения"),
+      executions.length ? el("table", {}, el("tr", {}, el("th", {}, "Когда"), el("th", {}, "Статус"), el("th", {}, "Шагов"), el("th", {}, "")),
+        ...executions.slice(0, 15).map(x => {
+          const open = el("button", { type: "button", class: "secondary" }, "Открыть");
+          open.addEventListener("click", async () => select(workflow.id, await api(`/api/workflows/executions/${x.id}`)));
+          const again = el("button", { type: "button", class: "secondary" }, "Повторить");
+          again.addEventListener("click", async () => {
+            again.disabled = true;
+            try { await select(workflow.id, await api(`/api/workflows/executions/${x.id}/rerun`, { method: "POST" })); }
+            catch (e) { problem.textContent = e.message; problem.hidden = false; again.disabled = false; }
+          });
+          return el("tr", {}, el("td", {}, when(x.started_ms)), el("td", {}, el("span", { class: `status ${x.status}` }, STATUS[x.status] || x.status)), el("td", {}, x.steps), el("td", {}, open, " ", again));
+        })) : el("p", { class: "empty" }, "Исполнений ещё не было")));
+    const history = (shown.history || []).slice(0, 8).map(h => el("li", {}, `${new Date(h.at * 1000).toLocaleString("ru-RU")} — ${h.author}: ${h.message}`));
+    parts.push(el("div", { class: "panel" }, el("h2", {}, "Доработать"), fieldsEditor(editor), refineBox(() => editor.value, workflow.anchor?.log),
+      el("p", { class: "hint" }, "Поля меняют описание ниже; доработка словами откроет черновик с прогоном на истории.")));
+    parts.push(el("div", { class: "panel" }, el("h2", {}, "Описание (JSON) и история версий"), editor, save,
+      el("p", { class: "hint" }, "Шаблоны: {{ trigger.… }}, {{ nodes.<узел>.… }}, {{ secrets.ИМЯ }}. Изменяющий инструмент MCP можно вызвать только после узла «approval»."),
+      history.length ? el("ul", { class: "hint" }, ...history) : ""));
+    detail.replaceChildren(...parts);
+  }
+
+  /// A catalog template: apply it to a place of a process and try it on the history.
+  async function templateView(t) {
+    state.selected = `template:${t.id}`; renderLists();
+    const problem = el("p", { class: "error", hidden: "" });
+    const fail = e => { problem.textContent = e.message; problem.hidden = false; };
+    const logSelect = el("select", { "aria-label": "Журнал процесса" });
+    const placeSelect = el("select", { "aria-label": "Место процесса" });
+    const places = [];
+    const loadPlaces = async () => {
+      places.length = 0;
+      placeSelect.replaceChildren(el("option", { value: "" }, "Загрузка…"));
+      try {
+        const overview = await api(`/api/process/logs/${encodeURIComponent(logSelect.value)}/overview`);
+        if (t.places.includes("transition")) [...overview.dfg.edges].sort((a, b) => b.frequency - a.frequency)
+          .forEach(e => places.push([{ kind: "transition", from: e.from, to: e.to }, `${e.from} → ${e.to} · ${e.frequency} раз`]));
+        if (t.places.includes("activity")) Object.entries(overview.dfg.activities).sort((a, b) => b[1] - a[1])
+          .forEach(([name, count]) => places.push([{ kind: "activity", activity: name }, `${name} · ${count} событий`]));
+        if (t.places.includes("handoff")) overview.handoffs.forEach(h => places.push([{ kind: "handoff", from: h.from, to: h.to }, `${h.from} → ${h.to} · ${h.count} передач`]));
+        placeSelect.replaceChildren(...(places.length ? places.map(([, label], i) => el("option", { value: String(i) }, label)) : [el("option", { value: "" }, "Подходящих мест нет")]));
+      } catch (e) { fail(e); }
+    };
+    const inputs = t.params.map(p => {
+      const input = el("input", { type: p.kind === "text" ? "text" : "number", min: "0", placeholder: p.auto ? "по истории" : String(p.default), "aria-label": p.title });
+      return [p, input];
+    });
+    const check = el("button", { type: "button" }, "Проверить на истории");
+    check.addEventListener("click", async () => {
+      problem.hidden = true;
+      const chosen = places[Number(placeSelect.value)];
+      if (!chosen) return fail(new Error("Выберите место процесса"));
+      const params = {};
+      for (const [p, input] of inputs) if (input.value !== "") params[p.name] = p.kind === "text" ? input.value : Number(input.value);
+      check.disabled = true;
+      try {
+        const draft = await api(`/api/templates/${encodeURIComponent(t.id)}/apply`, json("POST", { log: logSelect.value, place: chosen[0], params }));
+        const log = logs.find(l => l.id === logSelect.value);
+        await showDraft({ ...draft, log: log ? log.name : logSelect.value });
+      } catch (e) { fail(e); check.disabled = false; }
+    });
+    let logs = [];
+    try { logs = await api("/api/process/logs"); } catch (e) { fail(e); }
+    logSelect.replaceChildren(...logs.map(l => el("option", { value: l.id }, `${l.name} · ${l.cases} кейсов`)));
+    logSelect.addEventListener("change", loadPlaces);
+    detail.replaceChildren(el("div", { class: "panel" },
+      el("h2", {}, t.builtin ? "Автоматизация центра" : `Автоматизация команды · ${t.author || "автор не указан"}`),
+      el("p", {}, el("b", {}, t.name)), el("p", { class: "hint" }, t.description),
+      el("p", { class: "hint" }, `Применяется к: ${t.places.map(p => PLACE_KIND[p] || p).join(", ")} · используют: ${t.uses}`),
+      logs.length ? el("div", {},
+        el("label", {}, "Процесс"), logSelect, el("label", {}, "Место процесса"), placeSelect,
+        ...inputs.flatMap(([p, input]) => [el("label", {}, p.title + (p.auto ? " (пусто — по истории)" : "")), input]),
+        check) : el("p", { class: "empty" }, "Сначала загрузите журнал процесса в process mining."),
+      problem));
+    if (logs.length) await loadPlaces();
+  }
+
+  function executionPanel(workflow, execution) {
+    const panel = el("div", { class: "panel" }, el("h2", {}, "Исполнение"),
+      el("p", {}, el("span", { class: `status ${execution.status}` }, STATUS[execution.status] || execution.status), " ", when(execution.started_ms)));
+    if (execution.status === "waiting_approval") {
+      const yes = el("button", { type: "button" }, "Согласовать"), no = el("button", { type: "button", class: "danger" }, "Отклонить");
+      const decide = approved => async () => {
+        yes.disabled = no.disabled = true;
+        try { await select(workflow.id, await api(`/api/workflows/executions/${execution.id}/decision`, json("POST", { approved }))); }
+        catch (e) { panel.append(el("p", { class: "error" }, e.message)); yes.disabled = no.disabled = false; }
+      };
+      yes.addEventListener("click", decide(true)); no.addEventListener("click", decide(false));
+      panel.append(el("div", { class: "approval" }, el("b", {}, execution.approval_message || "Требуется решение"), el("div", { class: "row" }, yes, no)));
+    }
+    if (execution.error) panel.append(el("p", { class: "error" }, execution.error));
+    panel.append(el("table", {}, el("tr", {}, el("th", {}, "Узел"), el("th", {}, "Результат")),
+      ...execution.steps.map(s => el("tr", {}, el("td", {}, s.node, s.ok ? "" : " (ошибка)"), el("td", {}, el("pre", {}, s.error || JSON.stringify(s.output, null, 2)))))));
+    return panel;
+  }
+
+  async function saveWorkflow(text, problem, button) {
+    problem.hidden = true; button.disabled = true;
+    try {
+      const workflow = JSON.parse(text);
+      await api(`/api/workflows/${encodeURIComponent(workflow.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: text });
+      await refresh(); await select(workflow.id);
+    } catch (e) { problem.textContent = e.message; problem.hidden = false; }
+    finally { button.disabled = false; }
+  }
+
+  document.getElementById("new-workflow").addEventListener("click", () => {
+    state.selected = null; renderLists();
+    const editor = el("textarea", { class: "code", spellcheck: "false", "aria-label": "Описание workflow (JSON)" });
+    editor.value = JSON.stringify(TEMPLATE, null, 2);
+    const problem = el("p", { class: "error", hidden: "" }), save = el("button", { type: "button" }, "Сохранить");
+    save.addEventListener("click", () => saveWorkflow(editor.value, problem, save));
+    detail.replaceChildren(el("div", { class: "panel" }, el("h2", {}, "Новый workflow"), graph(TEMPLATE, null), editor, save, problem));
+  });
+
+  api("/api/process/logs").then(logs => {
+    const pick = document.getElementById("design-log");
+    for (const log of logs) pick.append(el("option", { value: log.id }, `${log.name} (${log.cases} кейсов)`));
+  }).catch(() => { /* the log list is optional */ });
+
+  document.getElementById("design-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = document.getElementById("design-submit"), problem = document.getElementById("design-error");
+    const request = document.getElementById("design-request").value.trim();
+    const pick = document.getElementById("design-log");
+    problem.hidden = true; button.disabled = true; button.textContent = "Собираю…";
+    try {
+      const draft = await api("/api/workflows/design", json("POST", { request, log: pick.value || null }));
+      await showDraft({ ...draft, request, log: pick.value ? pick.selectedOptions[0].textContent : null });
+    } catch (e) { problem.textContent = e.message; problem.hidden = false; }
+    finally { button.disabled = false; button.textContent = "Собрать"; }
+  });
+
+  document.getElementById("server-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const problem = document.getElementById("server-error"); problem.hidden = true;
+    try {
+      await api("/api/workflows/servers", json("POST", {
+        name: document.getElementById("server-name").value.trim(), url: document.getElementById("server-url").value.trim(),
+        secret: document.getElementById("server-secret").value.trim() || null, owner: document.getElementById("server-owner").value.trim() || null,
+      }));
+      event.target.reset(); await refresh();
+    } catch (e) { problem.textContent = e.message; problem.hidden = false; }
+  });
+
+  /// A workflow drafted from a process mining insight and tried on its history.
+  /// Form fields for what people usually adjust: thresholds, waits, texts,
+  /// the time of a daily run. Edits go into the JSON below.
+  function fieldsEditor(editor) {
+    let workflow;
+    try { workflow = JSON.parse(editor.value); } catch (_) { return ""; }
+    const rows = [];
+    const field = (label, value, type, apply) => {
+      const input = el(type === "textarea" ? "textarea" : "input", type === "textarea" ? { rows: "2" } : { type, min: "0" });
+      input.value = value ?? "";
+      input.setAttribute("aria-label", label);
+      input.addEventListener("input", () => {
+        try {
+          const current = JSON.parse(editor.value);
+          apply(current, type === "number" ? Number(input.value) : input.value);
+          editor.value = JSON.stringify(current, null, 2);
+        } catch (_) { /* the JSON is being edited by hand */ }
+      });
+      rows.push(el("label", {}, label), input);
+    };
+    const nodeAt = (current, id) => current.nodes.find(n => n.id === id);
+    if (workflow.trigger?.kind === "daily") field("Время ежедневного запуска (ЧЧ:ММ, МСК)", workflow.trigger.at, "text", (c, v) => { c.trigger.at = v; });
+    for (const node of workflow.nodes || []) {
+      if (node.kind === "condition" && (typeof node.rule?.right === "number" || typeof node.rule?.right === "string") && !String(node.rule.right).includes("{{"))
+        field(`Порог в узле «${node.id}»`, node.rule.right, typeof node.rule.right === "number" ? "number" : "text", (c, v) => { nodeAt(c, node.id).rule.right = v; });
+      if (node.kind === "wait") field(`Ожидание в узле «${node.id}», мин`, node.minutes, "number", (c, v) => { nodeAt(c, node.id).minutes = v; });
+      if (node.kind === "notify") field(`Текст уведомления «${node.id}»`, node.text, "textarea", (c, v) => { nodeAt(c, node.id).text = v; });
+      if (node.kind === "approval") field(`Вопрос согласования «${node.id}»`, node.message, "textarea", (c, v) => { nodeAt(c, node.id).message = v; });
+    }
+    return rows.length ? el("details", { open: "" }, el("summary", {}, "Настроить без JSON"), ...rows) : "";
+  }
+
+  /// Ask the designer to change a workflow in words; the result opens as a draft.
+  function refineBox(currentJson, log) {
+    const request = el("textarea", { rows: "2", placeholder: "Например: напоминать не сразу, а через 2 часа; если нет ответа — эскалировать дежурному", "aria-label": "Что доработать" });
+    const go = el("button", { type: "button", class: "secondary" }, "Доработать словами");
+    const problem = el("p", { class: "error", hidden: "" });
+    go.addEventListener("click", async () => {
+      problem.hidden = true;
+      let base;
+      try { base = JSON.parse(currentJson()); } catch (e) { problem.textContent = "Описание workflow не разбирается: " + e.message; problem.hidden = false; return; }
+      if (!request.value.trim()) { request.focus(); return; }
+      go.disabled = true; go.textContent = "Дорабатываю…";
+      try {
+        const draft = await api("/api/workflows/design", json("POST", { request: request.value, base, log: log || null }));
+        await showDraft(draft);
+      } catch (e) { problem.textContent = e.message; problem.hidden = false; go.disabled = false; go.textContent = "Доработать словами"; }
+    });
+    return el("div", { class: "refine" }, el("label", {}, "Доработать словами"), request, go, problem);
+  }
+
+  async function showDraft(draft) {
+    state.selected = null; renderLists();
+    const sim = draft.simulation, workflow = draft.workflow, insight = draft.insight, template = draft.template;
+    const used = [...JSON.stringify(workflow).matchAll(/secrets\.([A-Z0-9_]+)/g)].map(m => m[1]);
+    let known = [];
+    try { known = await api("/api/workflows/secrets"); } catch (_) { /* shown below if missing */ }
+    const missing = [...new Set(used)].filter(name => !known.includes(name));
+    const editor = el("textarea", { class: "code", spellcheck: "false", "aria-label": "Описание workflow (JSON)" });
+    editor.value = JSON.stringify(workflow, null, 2);
+    const problem = el("p", { class: "error", hidden: "" });
+    const enable = el("button", { type: "button" }, "Включить автоматизацию");
+    enable.addEventListener("click", async () => {
+      await saveWorkflow(editor.value, problem, enable);
+      try { sessionStorage.removeItem("workflow-draft"); } catch (_) { /* nothing to clean */ }
+      history.replaceState(null, "", `/automations?id=${encodeURIComponent(JSON.parse(editor.value).id)}`);
+    });
+    const actions = sim ? Object.values(sim.actions || {}).reduce((a, b) => a + b, 0) : 0;
+    const tiles = sim ? [
+      el("div", {}, el("b", {}, `${sim.triggered_cases.length} из ${sim.runs}`), el("span", {}, "кейсов, где автоматизация сработала бы")),
+      el("div", {}, el("b", {}, actions), el("span", {}, "действий (уведомлений, вызовов)")),
+      el("div", {}, el("b", {}, sim.approvals), el("span", {}, "согласований человеком")),
+    ] : [];
+    if (insight) tiles.push(el("div", {}, el("b", {}, `до ${draft.potential_hours_per_week.toFixed(1).replace(".", ",")} ч`), el("span", {}, "в неделю — потенциал по этой находке")));
+    detail.replaceChildren(el("div", { class: "panel" },
+      el("h2", {}, insight ? "Автоматизация из находки — проверено на истории" : template ? "Автоматизация из каталога — проверено на истории" : "Автоматизация по описанию"),
+      el("p", {}, insight ? insight.title : template ? template.name : draft.request),
+      el("p", { class: "hint" }, insight
+        ? `Журнал: ${draft.log || "—"} · владелец: ${insight.owner || "не определён"}`
+        : template ? `Журнал: ${draft.log || "—"} · ${template.builtin ? "шаблон центра" : "шаблон команды"} · используют: ${template.uses}`
+        : `Собрано за ${draft.attempts} ${draft.attempts === 1 ? "попытку" : "попытки"}, проверено правилами центра${draft.log ? " · журнал: " + draft.log : " · без проверки на истории"}`),
+      tiles.length ? el("div", { class: "hero" }, ...tiles) : "",
+      sim && sim.triggered_cases.length ? el("div", { class: "hint" }, "Примеры кейсов: ", ...sim.triggered_cases.slice(0, 12).map(c => el("span", { class: "chip" }, c))) : "",
+      sim && sim.failures ? el("div", { class: "warn" }, `При прогоне ${sim.failures} исполнений завершились бы ошибкой — проверьте описание.`) : "",
+      missing.length ? el("div", { class: "warn" }, "Перед включением задайте секреты в secrets.env движка: ", ...missing.map(n => el("span", { class: "chip" }, n))) : "",
+      graph(workflow, null),
+      draft.changes ? el("div", { class: "hint" }, "Изменено: ",
+        ...draft.changes.added.map(n => el("span", { class: "chip" }, `+ ${n}`)),
+        ...draft.changes.removed.map(n => el("span", { class: "chip" }, `− ${n}`)),
+        ...draft.changes.changed.map(n => el("span", { class: "chip" }, `~ ${n}`)),
+        draft.changes.trigger ? el("span", { class: "chip" }, "триггер") : "", draft.changes.renamed ? el("span", { class: "chip" }, "название") : "") : "",
+      el("p", { class: "hint" }, sim ? "Прогон шёл вхолостую: ничего не отправлялось. Порог и текст можно поправить ниже — в полях, словами или в описании." : "Проверьте узлы и при необходимости поправьте ниже."),
+      fieldsEditor(editor), refineBox(() => editor.value, workflow.anchor?.log), editor, enable, problem));
+  }
+
+  const draftParam = new URLSearchParams(location.search).get("draft");
+  let storedDraft = null;
+  try { storedDraft = draftParam ? JSON.parse(sessionStorage.getItem("workflow-draft") || "null") : null; } catch (_) { storedDraft = null; }
+  api("/api/me").then(me => {
+    state.admin = me.admin;
+    if (!me.admin) {
+      document.getElementById("server-form").hidden = true;
+      document.getElementById("key-write").closest("label").hidden = true;
+      renderLists();
+    }
+  }).catch(() => {});
+  refreshKeys().catch(() => {});
+  refresh().then(() => {
+    if (storedDraft) return showDraft(storedDraft);
+    const id = new URLSearchParams(location.search).get("id") || state.workflows[0]?.id;
+    if (id) select(id);
+  })
+    .catch(e => detail.replaceChildren(el("div", { class: "panel" }, el("p", { class: "error" }, e.message))));
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+[Unit]
+Description=Agent Substrate %i loopback relay
+Requires=substrate-bootstrap.service
+After=substrate-bootstrap.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/home/stanislavgrid/software-factory/substrate/relay.sh %i
+Restart=always
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=5
+
+[Install]
+WantedBy=default.target

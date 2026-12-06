@@ -1,0 +1,15 @@
+[Unit]
+Description=Software Factory local Kubernetes Ollama bridge
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/stanislavgrid/software-factory
+EnvironmentFile=/home/stanislavgrid/software-factory/agent_runtime/runtime.env
+ExecStart=/home/stanislavgrid/software-factory/.venv-agent/bin/python -m agent_runtime.ollama_bridge
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Software Factory web portal (Rust)
+Requires=software-factory.service
+Wants=software-factory-engine-rs.service
+After=software-factory.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/libexec/software-factory/factory-web -listen 127.0.0.1:8787 -backend http://127.0.0.1:8792 -changes-backend http://127.0.0.1:8793 -reads-backend http://127.0.0.1:8793
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

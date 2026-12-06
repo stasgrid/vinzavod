@@ -1,0 +1,16 @@
+[Unit]
+Description=Software Factory internal pipeline API
+After=docker.service
+
+[Service]
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin"
+Type=simple
+WorkingDirectory=/home/stanislavgrid/software-factory
+ExecStart=/home/stanislavgrid/software-factory/.venv/bin/python -m uvicorn factory.app:app --host 127.0.0.1 --port 8792 --no-access-log
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/stanislavgrid/software-factory/agent_runtime/runtime.env
+
+[Install]
+WantedBy=default.target

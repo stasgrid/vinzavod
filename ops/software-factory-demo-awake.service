@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep Software Factory demo host awake for remote presentation
+
+[Service]
+ExecStart=/usr/bin/systemd-inhibit --what=idle:sleep --who=SoftwareFactory --why=Remote-demo-ready --mode=block /usr/bin/sleep infinity
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
