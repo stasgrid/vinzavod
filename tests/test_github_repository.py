@@ -376,9 +376,9 @@ def test_generation_commits_only_generated_source(upstream, portal, monkeypatch,
         assert list((self.store.root / task['id'] / 'workspace').iterdir()) == []
         return [{'path': 'app.py', 'content': source}]
 
-    from factory import e2b_runtime
-    monkeypatch.setattr(e2b_runtime, 'validate', lambda files: {
-        'ok':True, 'runtime':'e2b', 'health_status':200, 'sandbox_id':'sandbox-fixture',
+    from factory import kata_runtime
+    monkeypatch.setattr(kata_runtime, 'validate', lambda files, *, on_progress=None: {
+        'ok':True, 'runtime':'kata-clh', 'health_status':200, 'root_status':200, 'sandbox_id':'kata-fixture',
     })
     monkeypatch.setattr(Pipeline, 'generate_with_agent', generate)
     Pipeline(app.state.store).generate(task['id'])

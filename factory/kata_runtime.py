@@ -14,6 +14,10 @@ from typing import Optional, Dict, Any, List, Union
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+# The original standalone CLI also runs directly as python factory/kata_runtime.py.
+if __package__:
+    from factory.kata_claims import KataError, RUNTIME, configured, readiness, role_session, validate
+
 
 @dataclass
 class SandboxConfig:

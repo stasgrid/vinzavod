@@ -1,0 +1,112 @@
+# Описания существующих ресурсов. Применяются scripts/sync_openchoreo_catalog.py.
+project:
+  name: software-factory
+  domain: platform
+  description: Фабрика внутренних приложений завода. Команды оформляют заказ, разрабатывают сервис в OpenHands, проверяют
+    его в Kata и отслеживают выпуск в OpenChoreo.
+  title: Винзавод · фабрика приложений
+components:
+  app-mwmmwx91-u971d-131058:
+    domain: operations
+    description: Доска дежурной команды с карточками участников смены.
+    orderUrl: http://127.0.0.1:8787/control-center?task=1310589ee106
+  app-mwmnlgmp-7zsnb-22ca99:
+    domain: operations
+    description: Панель команды показывает состояние трёх демонстрационных внутренних сервисов.
+    orderUrl: http://127.0.0.1:8787/control-center?task=22ca9946768b
+  app-mwmo4ets-aa3tl-8cde53:
+    domain: change-management
+    description: Рабочее место ИТ-команды для поиска заявок на изменения и контроля срочных и текущих работ.
+    orderUrl: http://127.0.0.1:8787/control-center?task=8cde537a84b5
+  app-mwmory8v-01ppl-c6d0f8:
+    domain: change-management
+    description: Реестр заявок на изменения для внутренней ИТ-команды с таблицей обращений и API.
+    orderUrl: http://127.0.0.1:8787/control-center?task=c6d0f8258078
+  app-mwxfktj0-ec5nu-cd17e0:
+    domain: procurement
+    description: Сервис отдела закупок для ведения внутренних заявок.
+    orderUrl: http://127.0.0.1:8787/control-center?task=cd17e026b931
+  change-requests-0eacd3:
+    domain: change-management
+    description: Диспетчерская ИТ-изменений с реестром заявок, поиском и счётчиками статусов.
+    orderUrl: http://127.0.0.1:8787/control-center?task=0eacd3b55651
+  e2b-embed-oncall-6de49a:
+    domain: operations
+    description: График дежурств команды платформы, выпущенный в рамках демонстрации E2B Embed.
+    orderUrl: http://127.0.0.1:8787/control-center?task=6de49a29950f
+  factory-deploy-smoke-7125fd:
+    domain: platform
+    description: Тестовый сервис для проверки маршрута выпуска в OpenChoreo.
+  factory-live-e25c2a:
+    domain: platform
+    description: Демонстрационный сервис сквозного процесса разработки и выпуска фабрики.
+    orderUrl: http://127.0.0.1:8787/control-center?task=e25c2a1ce185
+  factory-probe-bcb410:
+    domain: platform
+    description: Тестовое приложение для проверки конвейера поставки и доступности сервиса в средах выпуска.
+    orderUrl: http://127.0.0.1:8787/control-center?task=bcb410541f69
+  line-stop-codes-4cd462:
+    domain: manufacturing
+    description: Справочник кодов простоя упаковочной линии. Мастер может найти причину по коду или названию.
+    orderUrl: http://127.0.0.1:8787/control-center?task=4cd462ca7268
+  missing-documents-e7043e:
+    domain: accounting
+    description: Бухгалтерия сверяет ожидаемые и полученные первичные документы из CSV и Excel по контрагенту и номеру. Сервис
+      выделяет недостающие, лишние и расходящиеся документы и считает разницу в копейках.
+    orderUrl: http://127.0.0.1:8787/control-center?task=e7043e4eeaea
+  oncall-260052-066506:
+    domain: operations
+    description: Демонстрация выпуска графика дежурств через автопилот фабрики.
+    orderUrl: http://127.0.0.1:8787/control-center?task=066506dc20dd
+  oncall-260943-4c566a:
+    domain: operations
+    description: График дежурств команды для просмотра назначений.
+    orderUrl: http://127.0.0.1:8787/control-center?task=4c566a10a409
+  oncall-roster-62bafb:
+    domain: operations
+    description: Расписание дежурств команды платформы.
+    orderUrl: http://127.0.0.1:8787/control-center?task=62bafb7b06e3
+  openhands-openai-trace-daf4ec:
+    domain: platform
+    description: Демонстрационный сервис для просмотра прогона разработки с OpenHands и подключения модели OpenAI.
+    orderUrl: http://127.0.0.1:8787/control-center?task=daf4ec2d952f
+  quality-stations-13d6b0:
+    domain: quality
+    description: Справочник контрольных станций завода, включая приёмку сырья, проверку розлива и маркировку.
+    orderUrl: http://127.0.0.1:8787/control-center?task=13d6b0a952c2
+  service-catalog-video-mm-7a550c:
+    domain: platform
+    description: Каталог внутренних сервисов с поиском по названию.
+    orderUrl: http://127.0.0.1:8787/control-center?task=7a550c11c73d
+  shift-brief-e86339:
+    domain: manufacturing
+    description: Журнал передачи смены для просмотра текущей смены и записей мастера.
+    orderUrl: http://127.0.0.1:8787/control-center?task=e863395f2b1b
+  shift-handover-0654f8:
+    domain: manufacturing
+    description: Лист приёмки смены с контрольными пунктами и подтверждением в браузере.
+    orderUrl: http://127.0.0.1:8787/control-center?task=0654f875cc70
+  shift-release-check-a0c3ed:
+    domain: quality
+    description: Карточка контроля выпуска смены с подтверждением приёмки.
+    orderUrl: http://127.0.0.1:8787/control-center?task=a0c3edf9b604
+  shift-start-63af38:
+    domain: manufacturing
+    description: Чек-лист мастера с датой и пунктами проверки перед открытием смены.
+    orderUrl: http://127.0.0.1:8787/control-center?task=63af384d6b2e
+  verified-hello-c2714a:
+    domain: platform
+    description: Приветственный HTTP-сервис Factory Hello для проверки результата работы OpenHands.
+    orderUrl: http://127.0.0.1:8787/control-center?task=c2714a6606d3
+  zakupki-261249-3f8529:
+    domain: procurement
+    description: Рабочий реестр заявок отдела закупок.
+    orderUrl: http://127.0.0.1:8787/control-center?task=3f8529adf1cd
+  zakupki-261253-6cc6f2:
+    domain: procurement
+    description: Приложение отдела закупок для работы с заявками.
+    orderUrl: http://127.0.0.1:8787/control-center?task=6cc6f28a184c
+projectEnvironments:
+  development: Разработка
+  staging: Предрелизная проверка
+  production: Эксплуатация

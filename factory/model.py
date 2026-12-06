@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from agent_runtime import qwen_role
+
 
 _local_generation = RLock()
 ATTEMPTS = 3
@@ -29,7 +31,7 @@ def _transient(error):
 
 def generation_slot(provider):
     """Wait for local inference capacity outside the sandbox lifetime."""
-    return _local_generation if provider == 'ollama' else nullcontext()
+    return _local_generation if provider in ('ollama', 'qwen4') else nullcontext()
 
 
 CODEX_TIMEOUT = 600
@@ -107,6 +109,8 @@ def openai_name():
 
 
 def agent_model_name(provider):
+    if provider == 'qwen4':
+        return 'openai/' + qwen_role.MODEL
     if provider == 'codex':
         return f'codex/{codex_name()}'
     return f'openai/{openai_name()}' if provider == 'openai' else local_name()
@@ -156,6 +160,9 @@ def _request(provider, url, payload, headers):
 
 
 def complete(provider, system, data, *, local_tokens=1800, schema=None):
+    if provider == 'qwen4':
+        with generation_slot(provider):
+            return qwen_role.generate(system, data, schema)
     if provider == 'codex':
         return _codex_complete(system, data, schema)
     payload = {

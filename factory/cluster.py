@@ -7,7 +7,8 @@ from pathlib import Path, PurePosixPath
 import subprocess
 import time
 
-from factory import e2b_runtime, model
+from agent_runtime.codex_role import CANVAS, canvas_ready
+from factory import kata_runtime, model
 
 NODE='k3d-openchoreo-server-0'
 PROJECT='software-factory'
@@ -86,8 +87,14 @@ def wait_for(fn,description,timeout=240):
 def ready(obj):
     return any(c['type']=='Ready' and c['status']=='True' and c.get('observedGeneration',obj['metadata'].get('generation'))==obj['metadata'].get('generation') for c in obj.get('status',{}).get('conditions',[]))
 
-def deploy_component(name,image,title,environment,log,release=None,*,database=False,environment_checks=False):
-    ensure_project()
+def component_pods(namespace, name):
+    pods = json.loads(kube('get','pods','-n',namespace,'-l','openchoreo.dev/component='+name,'-o','json'))['items']
+    return [p for p in pods if not p['metadata'].get('deletionTimestamp')
+            and p.get('status', {}).get('phase') not in ('Failed', 'Succeeded')]
+
+def deploy_component(name,image,title,environment,log,release=None,*,database=False,environment_checks=False,revise_existing=False):
+    if not revise_existing:
+        ensure_project()
     ns = wait_for(lambda:get('projectreleasebinding',PROJECT+'-'+environment).get('status',{}).get('namespace'),
                   'Подготовка пространства OpenChoreo',90)
     if database:
@@ -95,11 +102,33 @@ def deploy_component(name,image,title,environment,log,release=None,*,database=Fa
         ensure_postgres_component_type()
         postgres.ensure_database(ns, name, log)
     if not release:
-        log(apply(manifests(name,image,title,database=database)))
-        release=wait_for(lambda:get('component',name).get('status',{}).get('latestRelease',{}).get('name'),'Создание ComponentRelease',120)
+        if revise_existing:
+            patch = {'spec':{'container':{'image':image}}}
+            log(kube('patch','workload',name,'-n','default','--type=merge','-p',json.dumps(patch)).decode())
+        else:
+            log(apply(manifests(name,image,title,database=database)))
+        def latest_release_for_image():
+            candidate = get('component',name).get('status',{}).get('latestRelease',{}).get('name')
+            if candidate:
+                snapshot = get('componentrelease', candidate)['spec']['workload']
+                if snapshot['container']['image'] == image:
+                    return candidate
+
+        release=wait_for(latest_release_for_image,'Создание ComponentRelease',120)
     binding=document('ReleaseBinding',name+'-'+environment,{'owner':{'projectName':PROJECT,'componentName':name},'environment':environment,'releaseName':release,'componentTypeEnvironmentConfigs':{'resources':{'requests':{'cpu':'25m','memory':'64Mi'},'limits':{'cpu':'500m','memory':'256Mi'}}}})
-    log(apply([binding]))
-    wait_for(lambda:ready(get('releasebinding',name+'-'+environment)),'Готовность ReleaseBinding',300)
+    if revise_existing:
+        patch = {'spec':{'releaseName':release}}
+        log(kube('patch','releasebinding',name+'-'+environment,'-n','default','--type=merge','-p',json.dumps(patch)).decode())
+    else:
+        log(apply([binding]))
+    def rollout_ready():
+        if not ready(get('releasebinding',name+'-'+environment)):
+            return False
+        # A binding can transiently report Ready before the old pod is replaced.
+        pods = component_pods(ns, name)
+        return pods and all(ready(p) and any(c['image'] == image for c in p['spec']['containers']) for p in pods)
+
+    wait_for(rollout_ready,'Готовность ReleaseBinding и pod нового образа',600)
     response=wait_for(lambda:health(ns,name),'HTTP /health',90)
     log(f'OpenChoreo ReleaseBinding Ready; /health: {response[:500]}')
     deployment = {'environment':environment,'namespace':ns,'release':release,'status':'running'}
@@ -127,7 +156,7 @@ def service_ip(namespace,name):
 
 def proxy_service(namespace,name,method,path,body=b'',headers=None):
     if '\r' in path or '\n' in path:raise ValueError('Invalid HTTP path')
-    pods=json.loads(kube('get','pods','-n',namespace,'-l','openchoreo.dev/component='+name,'-o','json'))['items']
+    pods=component_pods(namespace, name)
     pod=next((p['metadata']['name'] for p in pods if p.get('status',{}).get('phase')=='Running'),None)
     if not pod:raise RuntimeError('Нет работающего pod приложения')
     payload=json.dumps({'method':method,'path':path,'body':base64.b64encode(body).decode(),'content_type':(headers or {}).get('content-type','application/json')}).encode()
@@ -151,17 +180,6 @@ def health(namespace,name):
         return None
     return payload.decode(errors='replace') or 'HTTP 200'
 
-OPENHANDS_URL = 'http://127.0.0.1:8791/'
-
-
-def _reachable(url):
-    try:
-        with __import__('httpx').Client(trust_env=False, timeout=2) as client:
-            return client.get(url).status_code < 500
-    except Exception:
-        return False
-
-
 _cached={'at':0,'value':None}
 def read_status(path,default):
     try:
@@ -171,15 +189,19 @@ def read_status(path,default):
 
 def status():
     platform = _platform_status()
-    configured = e2b_runtime.configured()
-    detail = ('Подключение настроено. Доступ к песочнице проверяется при запуске.'
-              if configured else 'Фабрика ждёт настройки подключения к E2B на сервере.')
-    e2b = {'name':'E2B','status':'available' if configured else 'pending','detail':detail}
+    pool = kata_runtime.readiness()
+    if pool['configured'] is False:
+        state, detail = 'unavailable', 'Пул песочниц Kata не настроен.'
+    elif pool['available'] is None:
+        state, detail = 'unknown', 'Не удалось получить состояние пула Kata.'
+    elif pool['available']:
+        state, detail = 'ready', f"Готовые песочницы Kata — {pool['ready_replicas']}."
+    else:
+        state, detail = 'pending', 'Пул Kata настроен. Ожидается готовая песочница.'
     return {
         **platform,
-        'components': [*platform['components'], e2b],
-        'e2b': {'configured':configured, 'available':configured, 'detail':detail,
-                'dashboard_url':e2b_runtime.dashboard_url()},
+        'components': [*platform['components'], {'name':'Kata Agent Sandbox', 'status':state, 'detail':detail}],
+        'kata': {**pool, 'detail':detail},
     }
 
 
@@ -199,27 +221,14 @@ def _platform_status():
     except Exception:
         up, deployment_detail = False, 'Не удалось проверить контроллер выпусков'
     components.append({'name':'OpenChoreo','status':'ready' if up else 'error','detail':deployment_detail})
-    substrate_file=Path(__file__).resolve().parents[1]/'substrate/status.json'
-    substrate=read_status(substrate_file,{'status':'pending','detail':'Установка изолированного runtime выполняется'})
-    substrate['diagnostic_detail']=substrate.get('detail','')
-    if substrate.get('status')=='pending':substrate['detail']='Среда изоляции устанавливается и проходит проверку запуска заданий'
-    elif substrate.get('status')=='ready':substrate['detail']='Изолированное выполнение кода в gVisor · Agent Substrate'
-    if substrate.get('status')=='ready':
-        try:
-            command(['systemctl','--user','is-active','substrate-bootstrap.service','substrate-relay@api.service','substrate-relay@registry.service'],timeout=3)
-            probe=json.loads(command([str(Path.home()/'.local/bin/kubectl'),'--kubeconfig',str(substrate_file.parent/'kubeconfig'),'get','pods','-n','factory','-o','json','--request-timeout=3s'],timeout=5))
-            if not any(p.get('status',{}).get('phase')=='Running' and any(c.get('ready') for c in p.get('status',{}).get('containerStatuses',[])) for p in probe.get('items',[])):
-                raise RuntimeError('Нет готовых исполнителей')
-        except Exception:
-            substrate.update(status='error',detail='Среда изоляции недоступна: проверьте службы и исполнителей Substrate')
-    components.append({'name':'Agent Substrate',**substrate})
     remote_file=Path(__file__).resolve().parents[1]/'remote/status.json'
     remote=read_status(remote_file,{'status':'pending','detail':'Настройка защищённого RDP'})
     value = {
-        'openhands': {'url': OPENHANDS_URL, 'available': _reachable(OPENHANDS_URL)},
+        'openhands': {'url': CANVAS, 'available': canvas_ready()},
         'components': components,
         'model': {'name':model.local_name(), 'available':model.local_available()},
         'openai_model': {'name':model.openai_name(), 'connected':model.openai_configured()},
+        'qwen4_model': {'name':model.qwen_role.MODEL, 'available':model.qwen_role.available()},
         'codex_model': {'name':model.codex_name(), 'available':model.codex_available()},
         'deployment': {'available':up, 'detail':deployment_detail},
         'remote': remote,

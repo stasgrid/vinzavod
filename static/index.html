@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f6f5">
   <title>Винзавод — создание и запуск приложений</title>
-  <link rel="stylesheet" href="/static/styles.css?v=40">
-  <script src="/static/app.js?v=39" defer></script>
+  <link rel="stylesheet" href="/static/styles.css?v=42">
+  <script src="/static/app.js?v=46" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Перейти к содержанию</a>
@@ -25,20 +25,17 @@
   </header>
   <aside class="workspace-nav">
     <nav class="navigation" aria-label="Разделы кабинета">
-      <button class="nav-item active" type="button" data-view="overview" aria-current="page">Контрольный центр</button>
+      <a class="nav-item" href="/control-center" aria-label="Контрольный центр">Контрольный центр</a>
       <button class="nav-item" type="button" data-view="tasks">Задачи</button>
       <button class="nav-item" type="button" data-view="repositories">Репозитории</button>
-      <button class="nav-item" type="button" data-view="services">Настройки</button>
+      <button class="nav-item" type="button" data-view="services">Сервисы</button>
       <button class="nav-item" type="button" data-view="guide">Как работает</button>
-      <a class="nav-item" href="/changes">Изменения автоматизации</a>
-      <a class="nav-item" href="/process">Process mining</a>
-      <a class="nav-item" href="/automations">Автоматизации</a>
     </nav>
   </aside>
   <main id="main" tabindex="-1">
     <div id="global-error" class="alert" role="alert" hidden></div>
     <section class="page-heading" id="section-heading" hidden>
-      <h1 id="settings-heading">Настройки</h1>
+      <h1 id="settings-heading">Сервисы</h1>
     </section>
     <div id="workspace-heading" class="workspace-heading">
       <h1 id="workspace-title">Контрольный центр</h1>
@@ -48,20 +45,26 @@
     </div>
     <section class="create-panel" id="create-panel" aria-labelledby="create-heading" hidden>
       <div class="create-heading">
-        <h2 id="create-heading">Новая задача</h2>
-        <p>Опишите приложение. Команду можно запустить на следующем экране.</p>
-        <button id="fill-example" class="button outline" type="button">Вставить пример</button>
+        <h1 id="create-heading">Новая задача</h1>
+        <p id="create-hint">Опишите приложение. Команду можно запустить на следующем экране.</p>
       </div>
       <form id="create-form" class="prompt-card">
-        <div class="task-templates" role="group" aria-label="Шаблоны задач">
-          <span>Шаблоны</span>
-          <button type="button" class="button outline" data-template="zakupki">Заявки на закупку</button>
-          <button type="button" class="button outline" data-template="oncall">График дежурств</button>
-        </div>
+        <details id="task-examples" class="task-examples">
+          <summary>Выбрать шаблон задачи</summary>
+          <div class="task-templates" role="group" aria-label="Шаблоны задач">
+            <button type="button" class="button outline" data-template="accounting">Недостающие документы</button>
+            <button type="button" class="button outline" data-template="zakupki">Заявки на закупку</button>
+            <button type="button" class="button outline" data-template="oncall">График дежурств</button>
+            <button type="button" class="button outline" data-template="catalog">Каталог сервисов</button>
+          </div>
+        </details>
         <label for="title">Название</label>
         <input id="title" name="title" maxlength="160" required placeholder="Например, Заявки на изменения" autocomplete="off">
         <label for="prompt">Что приложение должно делать?</label>
         <textarea id="prompt" name="prompt" required minlength="10" maxlength="12000" placeholder="Например, принимать заявки, показывать их статус и выделять срочные"></textarea>
+        <div id="accounting-check-option" hidden>
+          <label><input id="accounting-check" type="checkbox"> Проверять в Kata расхождение 3 000 ₽ по реестрам 48 000 ₽ и 45 000 ₽</label>
+        </div>
         <details id="repository-options" class="repository-options">
           <summary>Дополнительные настройки</summary>
           <div class="address-field">
@@ -92,12 +95,12 @@
         <div class="gc-hero-copy">
           <p class="gc-hero-kicker">Винзавод</p>
           <h2 id="hero-heading">Разработка и выпуск<br><span>приложений агентами</span></h2>
-          <p class="gc-hero-lead">Агенты пишут код и проверяют его в песочницах E2B. DevOps-агент выпускает релиз в среды OpenChoreo.</p>
+          <p class="gc-hero-lead">Агенты пишут код и проверяют его в песочницах Kata. DevOps-агент выпускает релиз в среды OpenChoreo.</p>
         </div>
         <ol class="workflow-steps gc-steps" aria-label="От задачи до приложения">
           <li><span class="workflow-number" aria-hidden="true">01</span><div><strong>Задача</strong><span>Текст на русском</span></div></li>
           <li><span class="workflow-number" aria-hidden="true">02</span><div><strong>AI-команда</strong><span>Архитектор, сервер, интерфейс, ревьюер</span></div></li>
-          <li><span class="workflow-number" aria-hidden="true">03</span><div><strong>Песочницы E2B</strong><span>Запуск и исправление ошибок</span></div></li>
+          <li><span class="workflow-number" aria-hidden="true">03</span><div><strong>Песочницы Kata</strong><span>Запуск и исправление ошибок</span></div></li>
           <li><span class="workflow-number" aria-hidden="true">04</span><div><strong>DevOps-агент</strong><span>Разработка, стенд, рабочая среда</span></div></li>
         </ol>
       </section>
@@ -152,10 +155,10 @@
     </section>
     <section id="tasks-section" class="section-block" aria-labelledby="tasks-heading" hidden>
       <div class="section-title">
-        <h2 id="tasks-heading">Список задач <span id="task-count" class="heading-count">—</span></h2>
+        <h2 id="tasks-heading">Найдено задач <span id="task-count" class="heading-count">—</span></h2>
         <div class="list-controls">
           <label class="sr-only" for="search">Поиск задач</label>
-          <input id="search" type="search" placeholder="Найти задачу">
+          <input id="search" type="search" placeholder="Название или ID задачи">
           <label class="sr-only" for="filter">Фильтр статуса</label>
           <select id="filter">
             <option value="all">Все статусы</option><option value="preparing">Подготовка</option>
@@ -239,23 +242,17 @@
       <header class="guide-header">
         <p class="gc-hero-kicker">Винзавод</p>
         <h1 id="guide-heading">Как работает фабрика</h1>
-        <p>Задачу на русском выполняет команда из пяти ролей. Код пишется и проверяется в песочницах E2B, релиз выпускается через три среды OpenChoreo.</p>
-        <dl class="guide-facts">
-          <div><dt>Роли</dt><dd>5</dd></div>
-          <div><dt>Песочниц E2B на задачу</dt><dd>5</dd></div>
-          <div><dt>Среды OpenChoreo</dt><dd>3</dd></div>
-          <div><dt>Ручных шагов в автопилоте</dt><dd>0</dd></div>
-        </dl>
+        <p>Бюро заказов принимает описание приложения и пример приёмки. Один агент или команда готовит исходный код. В контрольном центре можно открыть результат каждой станции.</p>
       </header>
       <section aria-labelledby="guide-flow-heading">
-        <h2 id="guide-flow-heading">Этапы</h2>
+        <h2 id="guide-flow-heading">Станции фабрики</h2>
         <ol class="guide-flow">
-          <li><span class="guide-step">01</span><span class="guide-actor">Агент · E2B</span><h3>Архитектор</h3><p>Составляет API-контракт: требования, операции, поведение интерфейса.</p></li>
-          <li><span class="guide-step">02</span><span class="guide-actor">Два агента · E2B</span><h3>Сервер и интерфейс</h3><p>По контракту пишут <code>app.py</code> и <code>index.html</code>. Результат каждой роли проверяется в её песочнице.</p></li>
-          <li><span class="guide-step">03</span><span class="guide-actor">Агент · E2B</span><h3>Ревьюер</h3><p>Сверяет оба файла с задачей и контрактом. Замечания возвращаются автору файла.</p></li>
-          <li><span class="guide-step">04</span><span class="guide-actor">E2B</span><h3>Проверка запуска</h3><p>Запускает приложение и проверяет <code>/health</code> и главную страницу. При ошибке сервер исправляет код, ревьюер проверяет его повторно.</p></li>
-          <li><span class="guide-step">05</span><span class="guide-actor">Оператор или DevOps-агент</span><h3>Одобрение и сборка</h3><p>В автопилоте сборку одобряет DevOps-агент, если ревью и запуск прошли успешно. Образ собирается без доступа к сети.</p></li>
-          <li><span class="guide-step">06</span><span class="guide-actor">DevOps-агент · OpenChoreo</span><h3>Выпуск</h3><p>Один ComponentRelease выпускается в разработку, на стенд и в рабочую среду. Перед каждым выпуском агент проверяет предыдущую среду.</p></li>
+          <li><span class="guide-step">01</span><h3>Бюро заказов</h3><p>Опишите задачу и результат, который можно проверить на конкретном примере.</p></li>
+          <li><span class="guide-step">02</span><span class="guide-actor">OpenHands</span><h3>Конструкторское бюро</h3><p>Один агент пишет приложение целиком. В командном режиме архитектор задаёт контракт, а агенты сервера и интерфейса готовят исходники. Разговоры доступны из задачи.</p></li>
+          <li><span class="guide-step">03</span><span class="guide-actor">Kata</span><h3>Станция контроля качества</h3><p>В изолированной среде запускается приложение. Для заказа с бухгалтерским сценарием фабрика дополнительно сверяет результат расчёта с ожидаемой суммой.</p></li>
+          <li><span class="guide-step">04</span><h3>Пост приёмки</h3><p>Здесь видны статус ревью и замечания. В командном режиме результат проверяет отдельный агент.</p></li>
+          <li><span class="guide-step">05</span><h3>Сборочный цех</h3><p>Из проверенных исходников фабрика собирает образ приложения.</p></li>
+          <li><span class="guide-step">06</span><span class="guide-actor">OpenChoreo</span><h3>Диспетчерская выпуска</h3><p>Показывает фактическую среду и ссылку на приложение. После выпуска в разработку релиз можно продвинуть на стенд и в рабочую среду.</p></li>
         </ol>
       </section>
       <section class="guide-faq" aria-labelledby="guide-scope-heading">

@@ -24,7 +24,13 @@ const roleNames = {
   devops:['DevOps-агент','Одобряет сборку и ведёт релиз по средам OpenChoreo.']
 };
 const logStageNames = {agent:'Агенты', review:'Ревью', build:'Сборка', deploy:'Выпуск', devops:'DevOps-агент', error:'Ошибка'};
-const TASK_TEMPLATES = {"zakupki": {"title": "Заявки на закупку", "prompt": "Создай русскоязычный сервис «Заявки на закупку» для отдела закупок.\n\nСервер app.py — короткий, без HTML внутри: Python стандартной библиотеки, ThreadingHTTPServer на 0.0.0.0:8080, данные хранятся в памяти процесса. GET / читает файл index.html рядом с app.py и отдаёт его с заголовком Content-Type: text/html; charset=utf-8. Вся разметка и стили — только в index.html. GET /health возвращает HTTP 200 и JSON {\"status\":\"ok\"}.\nAPI:\n- GET /api/requests — список заявок;\n- POST /api/requests — новая заявка из JSON {\"item\",\"department\",\"amount\"}, статус «На согласовании»; проверь, что поля заполнены и сумма — положительное число, иначе HTTP 400 с понятной ошибкой;\n- POST /api/requests/<id>/approve и POST /api/requests/<id>/reject — меняют статус на «Одобрена» или «Отклонена», только из статуса «На согласовании», иначе HTTP 409.\n\nНачальные заявки (сумма в рублях):\n1 — Ноутбуки для разработчиков, ИТ, 1 200 000, Одобрена;\n2 — Лицензии IDE, ИТ, 340 000, На согласовании;\n3 — Мебель для переговорной, АХО, 280 000, На согласовании;\n4 — Серверы для стенда, Инфраструктура, 2 100 000, Одобрена;\n5 — Обучение команды, HR, 150 000, Отклонена.\nБюджет квартала — 5 000 000 ₽.\n\nСтраница index.html, только встроенные CSS и JavaScript:\n- тёмная тема: фон #1b1b1b, карточки #222222, акцент #26d07c, текст #f4f4f4, шрифт system-ui, прямые углы;\n- заголовок «Заявки на закупку» и подзаголовок «Отдел закупок · IV квартал»;\n- четыре карточки-показателя, пересчитываются после каждого действия: «Всего заявок», «На согласовании», «Одобрено на сумму» в рублях, «Освоено бюджета» в процентах с полосой прогресса;\n- форма «Новая заявка» с полями «Позиция», «Подразделение», «Сумма, ₽» и кнопкой «Создать заявку»; ошибки сервера показываются под формой; после успешного создания очисти поля через заранее сохранённую ссылку на форму (const form = document.getElementById(...)), а не через event.currentTarget после await;\n- фильтр по статусу: «Все», «На согласовании», «Одобрена», «Отклонена»;\n- таблица со столбцами «№», «Позиция», «Подразделение», «Сумма», «Статус», «Действия»; суммы с пробелами между разрядами и знаком ₽; статус — цветная метка: «Одобрена» зелёная, «На согласовании» жёлтая, «Отклонена» красная; для заявок на согласовании в столбце «Действия» кнопки «Одобрить» и «Отклонить»;\n- данные загружаются через /api/requests относительными путями (./api/requests), без перезагрузки страницы.\n\nБез базы, CDN, внешних шрифтов и внешних запросов."}, "oncall": {"title": "График дежурств", "prompt": "Создай русскоязычный сервис «График дежурств» для платформенной команды.\n\nСервер app.py — короткий, без HTML внутри: Python стандартной библиотеки, HTTPServer на 0.0.0.0:8080. GET / читает файл index.html рядом с app.py и отдаёт его с заголовком Content-Type: text/html; charset=utf-8. Вся разметка и стили — только в index.html. GET /health возвращает HTTP 200 и JSON {\"status\":\"ok\"}. GET /api/shifts возвращает JSON-список смен ниже.\n\nСмены на неделю 24–30 ноября, каждая с 09:00 до 21:00 МСК:\n24 ноября — Анна Смирнова, основной;\n25 ноября — Илья Петров, основной;\n26 ноября — Мария Козлова, основной;\n27 ноября — Олег Иванов, резервный;\n28 ноября — Анна Смирнова, резервный.\n\nСтраница index.html, только встроенные CSS и JavaScript:\n- тёмная тема: фон #1b1b1b, карточки #222222, акцент #26d07c, текст #f4f4f4, шрифт system-ui, прямые углы;\n- заголовок «График дежурств» и подзаголовок «Платформенная команда · неделя 24–30 ноября»;\n- блок «Сейчас дежурит» с зелёной рамкой: Мария Козлова, основной, 26 ноября, 09:00–21:00 МСК;\n- три карточки-показателя: «Смен на неделе: 5», «Дежурных: 4», «Часов: 60»;\n- поле ввода с подписью «Фильтр по имени»;\n- таблица со столбцами «Дата», «Время», «Дежурный», «Роль»; все пять смен уже отрисованы в HTML; роль показана меткой: «основной» — зелёная, «резервный» — серая;\n- фильтр скрывает строки, где имя не совпадает; если ничего не найдено, показывает строку «Никого не найдено».\n\nСервис только для чтения, без базы, CDN, внешних шрифтов и внешних запросов."}};
+const TASK_TEMPLATES = {accounting:{
+  title:'Недостающие документы',
+  prompt:'Создай приложение для бухгалтерии. Принимает два реестра CSV или XLSX: ожидаемые документы и полученные. Сверяет суммы по контрагенту и номеру документа, выделяет отсутствующие документы и расхождения, формирует текст запроса поставщику. Деньги считай в копейках. Пример: ожидаем 48 000 ₽, получено 45 000 ₽, расхождение 3 000 ₽. После исправления на 48 000 ₽ документ исчезает из нерешённых. Дай встроенный пример. Для приёмочного теста реализуй POST /api/reconcile: JSON с массивами expected и received, строки {party, document, amount}, amount в рублях. Ответ {rows:[{party, document, expected_kopecks, actual_kopecks, difference_kopecks, status}]}, где difference_kopecks = expected_kopecks − actual_kopecks, status для несовпадения — difference.'
+},catalog:{
+  title:'Каталог сервисов',
+  prompt:'Сделай каталог внутренних сервисов. Покажи карточки с названиями и описаниями, добавь поиск по названию и покажи, сколько сервисов найдено.'
+},"zakupki": {"title": "Заявки на закупку", "prompt": "Создай русскоязычный сервис «Заявки на закупку» для отдела закупок.\n\nСервер app.py — короткий, без HTML внутри: Python стандартной библиотеки, ThreadingHTTPServer на 0.0.0.0:8080, данные хранятся в памяти процесса. GET / читает файл index.html рядом с app.py и отдаёт его с заголовком Content-Type: text/html; charset=utf-8. Вся разметка и стили — только в index.html. GET /health возвращает HTTP 200 и JSON {\"status\":\"ok\"}.\nAPI:\n- GET /api/requests — список заявок;\n- POST /api/requests — новая заявка из JSON {\"item\",\"department\",\"amount\"}, статус «На согласовании»; проверь, что поля заполнены и сумма — положительное число, иначе HTTP 400 с понятной ошибкой;\n- POST /api/requests/<id>/approve и POST /api/requests/<id>/reject — меняют статус на «Одобрена» или «Отклонена», только из статуса «На согласовании», иначе HTTP 409.\n\nНачальные заявки (сумма в рублях):\n1 — Ноутбуки для разработчиков, ИТ, 1 200 000, Одобрена;\n2 — Лицензии IDE, ИТ, 340 000, На согласовании;\n3 — Мебель для переговорной, АХО, 280 000, На согласовании;\n4 — Серверы для стенда, Инфраструктура, 2 100 000, Одобрена;\n5 — Обучение команды, HR, 150 000, Отклонена.\nБюджет квартала — 5 000 000 ₽.\n\nСтраница index.html, только встроенные CSS и JavaScript:\n- тёмная тема: фон #1b1b1b, карточки #222222, акцент #26d07c, текст #f4f4f4, шрифт system-ui, прямые углы;\n- заголовок «Заявки на закупку» и подзаголовок «Отдел закупок · IV квартал»;\n- четыре карточки-показателя, пересчитываются после каждого действия: «Всего заявок», «На согласовании», «Одобрено на сумму» в рублях, «Освоено бюджета» в процентах с полосой прогресса;\n- форма «Новая заявка» с полями «Позиция», «Подразделение», «Сумма, ₽» и кнопкой «Создать заявку»; ошибки сервера показываются под формой; после успешного создания очисти поля через заранее сохранённую ссылку на форму (const form = document.getElementById(...)), а не через event.currentTarget после await;\n- фильтр по статусу: «Все», «На согласовании», «Одобрена», «Отклонена»;\n- таблица со столбцами «№», «Позиция», «Подразделение», «Сумма», «Статус», «Действия»; суммы с пробелами между разрядами и знаком ₽; статус — цветная метка: «Одобрена» зелёная, «На согласовании» жёлтая, «Отклонена» красная; для заявок на согласовании в столбце «Действия» кнопки «Одобрить» и «Отклонить»;\n- данные загружаются через /api/requests относительными путями (./api/requests), без перезагрузки страницы.\n\nБез базы, CDN, внешних шрифтов и внешних запросов."}, "oncall": {"title": "График дежурств", "prompt": "Создай русскоязычный сервис «График дежурств» для платформенной команды.\n\nСервер app.py — короткий, без HTML внутри: Python стандартной библиотеки, HTTPServer на 0.0.0.0:8080. GET / читает файл index.html рядом с app.py и отдаёт его с заголовком Content-Type: text/html; charset=utf-8. Вся разметка и стили — только в index.html. GET /health возвращает HTTP 200 и JSON {\"status\":\"ok\"}. GET /api/shifts возвращает JSON-список смен ниже.\n\nСмены на неделю 24–30 ноября, каждая с 09:00 до 21:00 МСК:\n24 ноября — Анна Смирнова, основной;\n25 ноября — Илья Петров, основной;\n26 ноября — Мария Козлова, основной;\n27 ноября — Олег Иванов, резервный;\n28 ноября — Анна Смирнова, резервный.\n\nСтраница index.html, только встроенные CSS и JavaScript:\n- тёмная тема: фон #1b1b1b, карточки #222222, акцент #26d07c, текст #f4f4f4, шрифт system-ui, прямые углы;\n- заголовок «График дежурств» и подзаголовок «Платформенная команда · неделя 24–30 ноября»;\n- блок «Сейчас дежурит» с зелёной рамкой: Мария Козлова, основной, 26 ноября, 09:00–21:00 МСК;\n- три карточки-показателя: «Смен на неделе: 5», «Дежурных: 4», «Часов: 60»;\n- поле ввода с подписью «Фильтр по имени»;\n- таблица со столбцами «Дата», «Время», «Дежурный», «Роль»; все пять смен уже отрисованы в HTML; роль показана меткой: «основной» — зелёная, «резервный» — серая;\n- фильтр скрывает строки, где имя не совпадает; если ничего не найдено, показывает строку «Никого не найдено».\n\nСервис только для чтения, без базы, CDN, внешних шрифтов и внешних запросов."}};
 const roleLabels = {queued:'Ожидает',running:'В работе',done:'Готово',failed:'Ошибка'};
 const state={tasks:[],selected:null,task:null,view:'overview',tab:'code',file:null,files:[],filesKey:null,diff:null,diffKey:null,busy:false,refreshing:false,status:null,infra:null,stage:null,runtimeEnv:null,runtimeRequest:0,checkIndex:1,draftProvider:null,draftDatabase:null,draftAutopilot:null,
   tasksFresh:null, tasksUpdatedAt:null, updatedAt:null, taskFresh:null, taskVersion:0, taskLoading:false, detailRefreshVersion:null, actionError:null};
@@ -46,7 +52,7 @@ async function api(path, body) {
   }
   if (!response.ok) {
     const detail = Array.isArray(data?.detail) ? data.detail[0]?.msg : data?.detail;
-    const message = [detail,data?.error,data?.message].find(value => typeof value === 'string')?.replaceAll('«Системы»','«Настройки»');
+    const message = [detail,data?.error,data?.message].find(value => typeof value === 'string')?.replaceAll('«Системы»','«Сервисы»');
     const error = new Error(message?.replace(/^Value error, /,'') ||
       `Ошибка ${response.status}: ${text.slice(0,250) || response.statusText}`);
     error.status = response.status;
@@ -58,10 +64,16 @@ function notify(message){$('#toast').textContent=message;$('#toast').hidden=fals
 function showError(message){$('#global-error').textContent=message;$('#global-error').hidden=!message;}
 function taskPath(id,suffix=''){return `/api/tasks/${encodeURIComponent(id)}${suffix}`;}
 function safeURL(url){if(!url)return null;try{const u=new URL(url || '',location.origin);return ['http:','https:'].includes(u.protocol)?u.href:null;}catch{return null;}}
-function updateAddress(params = {}) {
+function updateAddress(params = {}, replace = false) {
   const search = new URLSearchParams(params).toString();
   const url = location.pathname + (search ? '?' + search : '');
-  if (url !== location.pathname + location.search) history.pushState(null, '', url);
+  if (url === location.pathname + location.search) return;
+  const current = new URLSearchParams(location.search);
+  const fromList = current.get('view') === 'tasks' && !current.has('create');
+  const taskList = params.task && (fromList ? current.toString() : history.state?.taskList);
+  const entry = taskList ? {taskList} : null;
+  if (replace) history.replaceState(entry, '', url);
+  else history.pushState(entry, '', url);
 }
 function focusHeading(selector, preventScroll = true) {
   const heading = $(selector);
@@ -80,19 +92,20 @@ function previewURL(task) {
 function isE2B(task) {
   return task.agent_runtime === 'e2b' || task.agent?.name === 'E2B' || task.validation?.runtime === 'e2b';
 }
+function sandboxName(task) {
+  if (task.agent_runtime === 'kata-clh' || task.validation?.runtime === 'kata-clh') return 'Kata';
+  return isE2B(task) ? 'Архивная песочница' : null;
+}
 function roleStatus(task, role) {
   const status = role?.status;
-  if (status === 'running' && isE2B(task) && !role.sandbox_id) return 'queued';
+  if (status === 'running' && sandboxName(task) && !role.sandbox_id) return 'queued';
   return Object.hasOwn(roleLabels, status) ? status : 'queued';
-}
-function canCheck(task) {
-  return !isE2B(task) && ['review','running'].includes(task.status) && task.validation?.ok === true &&
-    task.validation.runtime === 'agent-substrate-gvisor' && task.files?.some(f => f.path === 'app.py');
 }
 function checkClass(status) {
   return ['queued','running','passed','failed'].includes(status) ? status : '';
 }
 function operatorError(message) {
+  if (message === 'Invalid reviewer issue') return 'Агент ревью вернул замечание, которое не прошло проверку формата.';
   if (message === 'Invalid role response JSON') return 'Агент вернул результат в неверном формате.';
   if (message === 'Invalid app API contract') return 'Агент описал требования в неверном формате.';
   const review = /^Swarm review found (\d+) material issue\(s\)$/.exec(message);
@@ -107,18 +120,26 @@ function taskStatusMatches(task, filter) {
   const stage = pipeline.find(item => item.filter === filter);
   return stage ? stage.statuses.includes(task.status) : task.status === filter;
 }
+function deployedLabel(environment) {
+  return {development:'Работает в разработке', staging:'Работает на стенде', production:'Работает в рабочей среде'}[environment];
+}
 function taskRows(tasks, empty) {
+  const titleCounts = new Map();
+  for (const task of state.tasks) titleCounts.set(task.title, (titleCounts.get(task.title) || 0) + 1);
   return tasks.length ? tasks.map(task => {
     const release = latestEnvironment(task);
-    const context = [task.repository_selection?.name || task.slug, release && envNames[release.environment]].filter(Boolean);
+    const duplicate = titleCounts.get(task.title) > 1;
+    const context = [duplicate ? 'ID ' + task.id : task.repository_selection?.name || task.slug, release && envNames[release.environment]].filter(Boolean);
+    const status = task.status === 'running' && release ? deployedLabel(release.environment) : labels[task.status] || task.status;
+    const name = ['Открыть задачу ' + task.title, duplicate && 'ID ' + task.id, status].filter(Boolean).join(', ');
     return `
     <button type="button" class="task-row${task.id === state.selected ? ' selected' : ''}"
-        data-task="${esc(task.id)}" aria-label="Открыть задачу ${esc(task.title)}">
+        data-task="${esc(task.id)}" aria-label="${esc(name)}">
       <span class="task-description">
         <strong class="task-title">${esc(task.title)}</strong>
         <span class="task-meta">${esc(context.join(' · '))}</span>
       </span>
-      ${badge(task.status)}
+      ${badge(task.status, status)}
       <time class="task-meta" datetime="${esc(task.updated_at)}">${esc(date(task.updated_at))}</time>
     </button>`;
   }).join('') : `<p class="empty">${empty}</p>`;
@@ -149,6 +170,14 @@ function updateMarkup(element, html) {
     queue.scrollTop += Math.min(0, target.top - list.top) + Math.max(0, target.bottom - list.bottom);
   }
 }
+function focusReturningTask() {
+  const id = state.focusListTask;
+  if (!id || state.tasksFresh !== true) return;
+  state.focusListTask = null;
+  if (state.view === 'tasks' && !state.selected && document.activeElement === $('#tasks-heading')) {
+    $('#task-list [data-task="' + CSS.escape(id) + '"]')?.focus();
+  }
+}
 function renderTasks() {
   const query = $('#search').value.trim().toLowerCase();
   const filter = $('#filter').value;
@@ -160,6 +189,7 @@ function renderTasks() {
   updateMarkup($('#task-list'), state.tasksFresh === true ? taskRows(matches, state.tasks.length ?
     'Нет задач по выбранным условиям.' : 'Задач пока нет.') :
     `<p class="empty">${state.tasksFresh === null ? 'Загружаем задачи…' : 'Список задач недоступен. Обновите данные.'}</p>`);
+  focusReturningTask();
 }
 function renderOverview() {
   const freshness = $('#task-freshness');
@@ -184,11 +214,15 @@ function renderOverview() {
   renderRelease(recent);
   renderActivity(recent);
 }
-function e2bReady(status = state.status) {
-  return status?.e2b?.configured === true && status.e2b.available === true;
+function kataConfigured(status = state.status) {
+  return status?.kata?.configured === true;
 }
 const CONSOLE_URL = 'https://console.platform.localhost:18443';
 const OPENHANDS_URL = 'http://127.0.0.1:8791';
+function conversationLink(role) {
+  const id = role?.conversation_id;
+  return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id ?? '') ? OPENHANDS_URL + '/conversations/' + id : null;
+}
 function choreoLink(kind, name, suffix = '') {
   return name ? `${CONSOLE_URL}/catalog/default/${kind}/${encodeURIComponent(name)}${suffix}` : null;
 }
@@ -200,8 +234,8 @@ function renderSystems() {
   if (!host) return;
   const status = state.status;
   const choreo = status?.deployment?.available === true;
-  const e2b = e2bReady();
-  const codex = modelStatus('codex');
+  const kata = status?.kata;
+  const qwen = modelStatus('qwen4');
   const tile = (id, name, role, ready, detail, links) => `<article class="system-tile ${ready === true ? 'ready' : ready === false ? 'down' : ''}" aria-labelledby="system-${id}">
       <header><h3 id="system-${id}">${name}</h3>${ready == null ? '' : badge(ready ? 'ready' : 'error', ready ? 'Работает' : 'Недоступна')}</header>
       <p class="system-role">${role}</p>
@@ -211,67 +245,55 @@ function renderSystems() {
   updateMarkup(host, `
     <div class="systems-head"><h2>Системы</h2></div>
     <ol class="systems-flow">
-      <li>${tile('model', 'Codex', 'Генерация кода', codex.ready, esc(codex.name || 'Codex') + ' через Codex CLI. Запасная локальная модель: Ollama.', '')}</li>
-      <li>${tile('e2b', 'E2B', 'Песочницы агентов и проверка запуска', e2b, 'Отдельная песочница для каждой роли и для запуска приложения.',
-        systemLink(e2bDashboard(), 'Песочницы', 'button outline'))}</li>
+      <li>${tile('model', 'Qwen4', 'Генерация кода', qwen.ready, 'Локальная модель Qwen4 в OpenHands.', '')}</li>
+      <li>${tile('kata', 'Kata', 'Песочницы агентов и проверка запуска', kata?.available, esc(kata?.detail || 'Ожидаем данные пула песочниц.'), '')}</li>
       <li>${tile('openchoreo', 'OpenChoreo', 'Платформа выпуска', choreo, 'Проект software-factory, среды разработки, стенда и рабочая.',
         systemLink(choreoLink('system', 'software-factory'), 'Проект', 'button outline') + systemLink(CONSOLE_URL + '/', 'Консоль', 'button outline'))}</li>
-      <li>${tile('openhands', 'OpenHands', 'Агентная среда разработки', status?.openhands?.available ?? null, 'Интерактивная работа агента с кодом. В ней выполнены исторические задачи фабрики.',
+      <li>${tile('openhands', 'OpenHands', 'Агентная среда разработки', status?.openhands?.available ?? null, 'Профили агентов, разговоры и события выполнения ролей.',
         systemLink(OPENHANDS_URL + '/', 'Открыть', 'button outline'))}</li>
     </ol>`);
 }
-function e2bDashboard(sandbox) {
-  const address = state.status?.e2b?.dashboard_url;
-  if (!address) return null;
-  const path = sandbox ? `/sandboxes/${encodeURIComponent(sandbox)}/terminal` : '/sandboxes';
-  return safeURL(`${address}${path}`);
-}
 function modelStatus(provider) {
-  const model = provider === 'openai' ? state.status?.openai_model : provider === 'codex' ? state.status?.codex_model : state.status?.model;
+  const model = provider === 'qwen4' ? state.status?.qwen4_model : provider === 'openai' ? state.status?.openai_model : provider === 'codex' ? state.status?.codex_model : state.status?.model;
   return {name:model?.name, ready:provider === 'openai' ? model?.connected === true : model?.available === true};
 }
 function modelLabel(provider) {
   const name = modelStatus(provider).name;
-  return [{openai:'OpenAI', codex:'Codex'}[provider] || 'Ollama', name].filter(Boolean).join(' · ');
+  return [{openai:'OpenAI', codex:'Codex', qwen4:'Qwen4'}[provider] || 'Ollama', name].filter(Boolean).join(' · ');
 }
 function availability(ready, label, availableData = !!state.status) {
   return availableData ? badge(ready ? 'ready' : 'unavailable', label) : badge('unknown', 'Нет данных');
 }
 function renderReadiness() {
   const status = state.status;
-  const ready = e2bReady();
-  const model = modelStatus('ollama');
+  const ready = kataConfigured();
+  const model = modelStatus('qwen4');
   const releases = status?.deployment?.available === true;
   updateMarkup($('#overview-readiness'), [
-    ['E2B', 'settings-e2b', availability(ready, ready ? 'Доступ настроен' : status?.e2b?.configured ? 'Требуется настройка' : 'Подключите E2B')],
-    ['Ollama', 'settings-ollama', availability(model.ready, model.ready ? 'Модель доступна' : 'Модель недоступна')],
+    ['Kata', 'settings-kata', availability(ready, ready ? 'Пул настроен' : 'Проверить Kata')],
+    ['Qwen4', 'settings-qwen4', availability(model.ready, model.ready ? 'Модель доступна' : 'Модель недоступна')],
     ['OpenChoreo', 'settings-release', availability(releases, releases ? 'Выпуск доступен' : 'Выпуск недоступен')]
   ].map(([label, target, indicator]) => `<li><button type="button" data-open-systems data-settings-target="${target}">
     <strong>${label}</strong>${indicator}</button></li>`).join(''));
 }
 function renderServices() {
   const status = state.status;
-  const e2b = status?.e2b;
+  const kata = status?.kata;
   const local = modelStatus('ollama');
+  const qwen = modelStatus('qwen4');
   const openai = modelStatus('openai');
   const releases = status?.deployment?.available === true;
   const component = name => status?.components?.find(item => item.name === name);
-  const e2bDetail = e2b?.detail || component('E2B')?.detail;
-  const sandboxList = e2bDashboard();
-  const substrate = component('Agent Substrate');
-  const hasHistory = state.tasks.some(task => !isE2B(task) && task.validation?.runtime === 'agent-substrate-gvisor');
   const card = (id, title, indicator, content) => `<article id="${id}" class="service-card">
     <div class="service-card-header"><h3 tabindex="-1">${esc(title)}</h3>${indicator}</div>${content}</article>`;
   const cards = [
-    card('settings-e2b', 'E2B', availability(e2bReady(), e2bReady() ? 'Можно запустить' : e2b?.configured ? 'Требуется настройка' : 'Подключите E2B'), `
-      <p>${esc(e2bDetail || 'Обновите данные фабрики, чтобы проверить подключение к песочницам.')}</p>
-      ${sandboxList ? `<a class="button outline" href="${esc(sandboxList)}" target="_blank" rel="noopener noreferrer">Открыть песочницы E2B</a>` : ''}
-      ${!e2bReady() ? `<ol class="setup-steps">
-        <li>Разверните E2B Embed на отдельном Linux-узле. <a href="https://github.com/e2b-dev/runtime/tree/main/embed" target="_blank" rel="noopener noreferrer">Инструкция по установке E2B Embed</a></li>
-        <li>Задайте адреса API и песочниц в настройках службы. Сохраните ключ своего экземпляра в <code>~/.config/software-factory/e2b-embed-key</code> с правами <code>0600</code>.</li>
-        <li>Перезапустите службу фабрики и нажмите «Обновить данные».</li>
-      </ol>` : ''}`),
-    card('settings-ollama', 'Локальная модель', availability(local.ready, local.ready ? 'Доступна' : 'Недоступна'), `
+    card('settings-kata', 'Kata Agent Sandbox', availability(kata?.available, kata?.available ? 'Готова' : kataConfigured() ? 'Ожидание песочницы' : 'Проверить Kata', kata?.available != null), `
+      <p>${esc(kata?.detail || 'Проверьте пул application-check в Kubernetes.')}</p>
+      <p>Пул <code>application-check</code> · пространство <code>vinzavod-validation</code></p>`),
+    card('settings-qwen4', 'Qwen4 · OpenHands', availability(qwen.ready, qwen.ready ? 'Доступна' : 'Недоступна', !!status?.qwen4_model), `
+      <p>Локальная модель для запуска задач. Профиль Qwen-4 · контекст 128K.</p>
+      ${systemLink(OPENHANDS_URL + '/settings/agents', 'Профили агентов OpenHands', 'button outline')}`),
+    card('settings-ollama', 'Ollama', availability(local.ready, local.ready ? 'Доступна' : 'Недоступна'), `
       <p>${esc(modelLabel('ollama'))}</p>
       ${status && !local.ready ? '<p>Запустите Ollama на Fedora и проверьте, что нужная модель загружена.</p>' : ''}`),
     card('settings-openai', 'OpenAI', state.status ? badge(openai.ready ? 'ready' : 'unconfigured', openai.ready ? 'Ключ настроен' : 'Не подключено') : badge('unknown', 'Нет данных'), `
@@ -282,10 +304,6 @@ function renderServices() {
         status ? 'Проверьте доступ к кластеру и готовность узлов OpenChoreo.' : 'Обновите данные, чтобы проверить доступ к выпуску.'}</p>
       ${!releases && (status?.deployment?.detail || component('OpenChoreo')?.detail) ? `<p>${esc(status?.deployment?.detail || component('OpenChoreo')?.detail)}</p>` : ''}
       <a class="button outline" href="https://console.platform.localhost:18443/" target="_blank" rel="noopener noreferrer">Открыть OpenChoreo</a>`),
-    (substrate || hasHistory) && card('settings-substrate', 'Agent Substrate', substrate?.status === 'ready' ? badge('ready') : badge('archived','Архив'), `
-      <p>Использовался в прежних задачах. В текущем конвейере запуск приложений проверяет E2B.</p>
-      ${substrate?.status && substrate.status !== 'ready' && substrate.detail ? `<details class="diagnostic"><summary>Диагностика</summary><p>${esc(substrate.detail)}</p></details>` : ''}
-      <a class="button outline" href="/?system=substrate">Открыть историю</a>`)
   ];
   updateMarkup($('#services'), cards.filter(Boolean).join(''));
   const order = Object.keys(envNames);
@@ -365,8 +383,9 @@ async function selectTask(id, tab = 'internals', focus = false) {
     renderDetail();
     if (tab === 'code') void loadFiles();
     if (state.taskVersion !== version || state.view !== 'tasks') return;
-    if (focus) focusHeading('#task-detail .detail-header h2');
-    $('#detail-section').scrollIntoView({
+    const panel = tab !== 'internals' && $('#tab-content');
+    if (focus || panel) focusHeading(panel ? '#tab-content' : '#task-detail .detail-header h2');
+    (panel || $('#detail-section')).scrollIntoView({
       behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block:'start'
     });
   } catch (error) {
@@ -403,7 +422,7 @@ async function loadFiles() {
 }
 const previousEnvironment = {staging:'development', production:'staging'};
 function sequentialRelease(task) {
-  return task.agent_runtime === 'e2b' || task.execution_mode === 'swarm';
+  return Boolean(sandboxName(task)) || task.execution_mode === 'swarm';
 }
 function latestEnvironment(task, matches = () => true) {
   const order = Object.keys(envNames).reverse();
@@ -438,9 +457,10 @@ function repositoryMeta(task) {
 
 function startBlocker(provider) {
   if (!state.status) return 'Обновите данные, чтобы проверить готовность фабрики.';
-  if (!e2bReady()) return state.status.e2b?.configured ? 'Проверьте настройку E2B на Fedora.' : 'Подключите E2B, чтобы запустить команду.';
+  if (!kataConfigured()) return 'Проверьте доступность пула песочниц Kata.';
   if (!modelStatus(provider).ready) {
     if (provider === 'openai') return 'Настройте API-ключ OpenAI на сервере или выберите Ollama.';
+    if (provider === 'qwen4') return 'Проверьте локальный инференс Qwen4 и профиль в OpenHands.';
     if (provider === 'codex') return 'Установите и авторизуйте Codex CLI на сервере фабрики или выберите Ollama.';
     return modelStatus('openai').ready ? 'Запустите Ollama и проверьте модель на Fedora или выберите OpenAI.' :
       'Запустите Ollama и проверьте модель на Fedora.';
@@ -449,17 +469,23 @@ function startBlocker(provider) {
 }
 function roleFlowNote(provider) {
   if (provider === 'openai' || provider === 'codex') return 'Сервер и интерфейс готовятся параллельно.';
-  if (provider === 'ollama') return 'Сервер и интерфейс готовятся отдельно. Локальная модель обрабатывает запросы по очереди.';
+  if (provider === 'ollama' || provider === 'qwen4') return 'Сервер и интерфейс готовятся отдельно. Локальная модель обрабатывает запросы по очереди.';
   return 'Сервер и интерфейс готовятся в отдельных песочницах.';
 }
+function taskNavigation(id) {
+  return `<nav class="task-navigation" aria-label="Навигация по задаче">
+    <button class="task-back" data-action="close">К списку задач</button>
+    <a class="task-live" href="/control-center?task=${encodeURIComponent(id)}">Ход задачи →</a>
+  </nav>`;
+}
 function renderDraft(task) {
-  const provider = state.draftProvider || task.model_provider || 'codex';
+  const provider = state.draftProvider || task.model_provider || 'qwen4';
   const blocker = state.taskFresh === false ? 'Обновите состояние задачи перед запуском.' : startBlocker(provider);
   const openai = modelStatus('openai');
-  const settings = !e2bReady() ? 'settings-e2b' : provider === 'openai' ? 'settings-openai' : 'settings-ollama';
+  const settings = !kataConfigured() ? 'settings-kata' : provider === 'qwen4' ? 'settings-qwen4' : provider === 'openai' ? 'settings-openai' : provider === 'codex' ? 'connections-heading' : 'settings-ollama';
   $('#task-detail').innerHTML = `
     <article class="detail-card">
-    <button class="task-back" data-action="close">К списку задач</button>
+    ${taskNavigation(task.id)}
       <div class="detail-header"><div><h2 id="task-heading" tabindex="-1">${esc(task.title)}</h2></div><div class="detail-actions">${badge('draft')}</div></div>
       ${repositoryMeta(task)}
       <p class="detail-prompt">${esc(task.prompt)}</p>
@@ -472,6 +498,7 @@ function renderDraft(task) {
         <div class="draft-model">
           <label for="model-provider">Модель</label>
           <select id="model-provider" name="model_provider" aria-describedby="model-hint">
+            <option value="qwen4" ${provider==='qwen4'?'selected':''} ${modelStatus('qwen4').ready?'':'disabled'}>${esc(modelLabel('qwen4'))}</option>
             <option value="codex" ${provider==='codex'?'selected':''} ${modelStatus('codex').ready?'':'disabled'}>${esc(modelLabel('codex'))}</option>
             <option value="ollama" ${provider==='ollama'?'selected':''}>${esc(modelLabel('ollama'))}</option>
             <option value="openai" ${provider==='openai'?'selected':''} ${openai.ready?'':'disabled'}>${esc(modelLabel('openai'))}${openai.ready?'':' · требуется API-ключ'}</option>
@@ -486,7 +513,7 @@ function renderDraft(task) {
         </label>
         <div class="start-actions">
           <button class="button primary" data-action="start" ${blocker||state.busy?'disabled':''} ${blocker?'aria-describedby="start-blocker"':''}>Запустить разработку</button>
-          ${blocker && state.status ? `<button class="button outline" data-open-systems data-settings-target="${settings}">${settings==='settings-e2b'&&!state.status.e2b?.configured?'Подключите E2B':'Открыть настройки'}</button>` : ''}
+          ${blocker && state.status ? `<button class="button outline" data-open-systems data-settings-target="${settings}">${settings==='settings-kata'?'Проверить Kata':'Открыть настройки'}</button>` : ''}
         </div>
         ${blocker ? `<p id="start-blocker" class="blocker" role="status">${blocker}</p>` : ''}
       </section>
@@ -511,11 +538,16 @@ function duration(ms) {
 function pdlcNodes(task) {
   const role = id => (task.swarm || []).find(r => r.id === id);
   const roleState = id => roleStatus(task, role(id));
+  const roleSystem = id => {
+    const link = conversationLink(role(id));
+    return link ? {system:'OpenHands',link} : {system:sandbox};
+  };
   const deployment = env => (task.deployments || []).find(d => d.environment === env);
   const failed = task.status === 'failed';
   const reviewer = roleState('reviewer');
   const validation = task.validation || {};
-  const e2b = validation.ok === true ? 'done' : validation.ok === false || (reviewer === 'done' && failed) ? 'failed'
+  const sandbox = sandboxName(task) || 'Песочница';
+  const sandboxCheck = validation.ok === true ? 'done' : validation.ok === false || (reviewer === 'done' && failed) ? 'failed'
     : reviewer === 'done' && task.status === 'generating' ? 'running' : 'queued';
   const devops = role('devops');
   const approvedBy = task.approved_by === 'devops-agent' ? 'DevOps-агент' : task.approved_at ? 'Оператор' : null;
@@ -538,16 +570,16 @@ function pdlcNodes(task) {
   };
   return [
     {id:'brief', name:'Задача', hint:'Текст задачи', status:'done', tab:'internals', system:'Фабрика'},
-    {id:'analyst', name:'Архитектор', hint:'API-контракт', status:roleState('analyst'), tab:'internals', agent:true, system:'E2B', link:e2bDashboard(role('analyst')?.sandbox_id)},
-    {id:'server', name:'Сервер', hint:'app.py', status:roleState('server'), tab:'code', agent:true, system:'E2B', link:e2bDashboard(role('server')?.sandbox_id)},
-    {id:'ui', name:'Интерфейс', hint:'index.html', status:roleState('ui'), tab:'code', agent:true, system:'E2B', link:e2bDashboard(role('ui')?.sandbox_id)},
-    {id:'reviewer', name:'Ревьюер', hint:'Ревью кода', status:reviewer, tab:'diff', agent:true, system:'E2B', link:e2bDashboard(role('reviewer')?.sandbox_id)},
-    {id:'e2b', name:'Проверка E2B', hint:validation.health_status ? `/health: ${validation.health_status}` : 'Запуск приложения', status:e2b, tab:'checks', system:'E2B', link:e2bDashboard(validation.sandbox_id)},
+    {id:'analyst', name:'Архитектор', hint:'API-контракт', status:roleState('analyst'), tab:'internals', agent:true, ...roleSystem('analyst')},
+    {id:'server', name:'Сервер', hint:'app.py', status:roleState('server'), tab:'code', agent:true, ...roleSystem('server')},
+    {id:'ui', name:'Интерфейс', hint:'index.html', status:roleState('ui'), tab:'code', agent:true, ...roleSystem('ui')},
+    {id:'reviewer', name:'Ревьюер', hint:'Ревью кода', status:reviewer, tab:'diff', agent:true, ...roleSystem('reviewer')},
+    {id:'sandbox', name:'Проверка · ' + sandbox, hint:validation.health_status ? `/health: ${validation.health_status}` : 'Запуск приложения', status:sandboxCheck, tab:'checks', system:sandbox},
     {id:'gate', name:'Одобрение', hint:approvedBy || (task.autopilot ? 'DevOps-агент' : 'Оператор'), status:gate, tab:'internals', agent:!!task.autopilot, system:'Фабрика'},
     {id:'build', name:'Сборка', hint:'Образ OCI', status:build, tab:'logs', system:'Docker'},
-    {id:'development', name:envNames.development, hint:'OpenChoreo', status:env('development'), tab:'deploy', env:true, system:'OpenChoreo', link:deployment('development') ? choreoLink('component', task.component, '/environments') : null},
-    {id:'staging', name:envNames.staging, hint:'OpenChoreo', status:env('staging'), tab:'deploy', env:true, system:'OpenChoreo', link:deployment('staging') ? choreoLink('component', task.component, '/environments') : null},
-    {id:'production', name:envNames.production, hint:'OpenChoreo', status:env('production'), tab:'deploy', env:true, system:'OpenChoreo', link:deployment('production') ? choreoLink('component', task.component, '/environments') : null},
+    {id:'development', name:envNames.development, hint:'OpenChoreo', status:env('development'), tab:'deploy', env:true, system:'OpenChoreo', link:deployment('development') ? choreoLink('component', task.component, '/environments/release/development') : null},
+    {id:'staging', name:envNames.staging, hint:'OpenChoreo', status:env('staging'), tab:'deploy', env:true, system:'OpenChoreo', link:deployment('staging') ? choreoLink('component', task.component, '/environments/release/staging') : null},
+    {id:'production', name:envNames.production, hint:'OpenChoreo', status:env('production'), tab:'deploy', env:true, system:'OpenChoreo', link:deployment('production') ? choreoLink('component', task.component, '/environments/release/production') : null},
   ];
 }
 const pdlcLabels = {queued:'Ожидает', running:'В работе', done:'Готово', failed:'Ошибка', waiting:'Ждёт решения', held:'Остановлено'};
@@ -573,7 +605,7 @@ function renderPDLC(task, overview = false) {
       </button>
       <span class="pdlc-system">${n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer" aria-label="Открыть «${esc(n.name)}» в ${esc(n.system)}">${esc(n.system)}</a>` : esc(n.system || '')}</span></div></li>`;
   const repairs = (task.self_heal || []).length;
-  if (repairs) nodes.find(n => n.id === 'e2b').hint = `Исправлений: ${repairs}`;
+  if (repairs) nodes.find(n => n.id === 'sandbox').hint = `Исправлений: ${repairs}`;
   const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
   const items = ids => ids.map(id => node(byId[id])).join('');
   const parallelDone = byId.server.status === 'done' && byId.ui.status === 'done';
@@ -581,7 +613,7 @@ function renderPDLC(task, overview = false) {
       <div class="pdlc-lane-title"><span>${title}</span></div>
       <ol class="pdlc-track">${html}</ol></div>`;
   const development = items(['brief','analyst']) +
-    `<li class="pdlc-parallel ${parallelDone?'done':''}"><ol>${items(['server','ui'])}</ol></li>` + items(['reviewer','e2b']);
+    `<li class="pdlc-parallel ${parallelDone?'done':''}"><ol>${items(['server','ui'])}</ol></li>` + items(['reviewer','sandbox']);
   const release = items(['gate','build','development','staging','production']);
   return `<section class="pdlc ${finished?'finished':''}" aria-labelledby="pdlc-heading">
     <header class="pdlc-head">
@@ -600,7 +632,7 @@ function renderPDLC(task, overview = false) {
     <dl class="pdlc-metrics">
       <div><dt>Длительность</dt><dd data-pdlc-clock="${Number.isFinite(start)?start:''}" data-pdlc-end="${finished?end:''}">${duration(end - start)}</dd></div>
       <div><dt>Роли</dt><dd>${(task.swarm || []).filter(r => r.status === 'done').length}<small> / ${teamSize(task)}</small></dd></div>
-      <div><dt>Песочницы E2B</dt><dd>${sandboxes}</dd></div>
+      <div><dt>Песочницы</dt><dd>${sandboxes}</dd></div>
       <div class="${humans===0&&task.approved_at?'zero':''}"><dt>Ручных шагов</dt><dd>${humans}</dd></div>
       <div><dt>Среды</dt><dd>${live}<small> / 3</small></dd></div>
       <div><dt>Релиз</dt><dd class="mono">${releaseIds.length ? esc(releaseIds[0].split('-').slice(-1)[0]) + (releaseIds.length===1 && live>1 ? '<small> во всех средах</small>' : '') : '—'}</dd></div>
@@ -637,23 +669,22 @@ setInterval(tickPDLC, 1000);
 function renderTeam(task) {
   const roles = task.swarm || [];
   const finished = roles.filter(role => role.status === 'done').length;
-  const team = isE2B(task) ? 'Команда E2B' : task.agent?.name === 'OpenHands' ? 'Команда OpenHands' : 'Команда';
+  const team = sandboxName(task) ? (isE2B(task) ? 'Команда' : 'Команда Kata') : task.agent?.name === 'OpenHands' ? 'Команда OpenHands' : 'Команда';
   const model = [task.agent?.model, task.database === 'postgres' && 'PostgreSQL'].filter(Boolean).join(' · ');
   return `
     <section class="team-board" aria-labelledby="team-heading">
       <header><div><h3 id="team-heading">${team}</h3>${model ? `<p>${esc(model)}</p>` : ''}</div>
         <strong class="team-count" aria-label="Готово ролей: ${finished} из ${teamSize(task)}">${finished}<span> / ${teamSize(task)}</span></strong></header>
-      <p class="team-flow-note">${isE2B(task) ? roleFlowNote(task.model_provider) : 'Сервер и интерфейс готовятся параллельно.'}</p>
+      <p class="team-flow-note">${sandboxName(task) ? roleFlowNote(task.model_provider) : 'Сервер и интерфейс готовятся параллельно.'}</p>
       <div class="team-roles">${Object.entries(roleNames).filter(([id]) => id !== 'devops' || task.autopilot || roles.some(r => r.id === 'devops')).map(([id,[name,description]]) => {
         const role = roles.find(item => item.id === id);
         const status = roleStatus(task, role);
-        const terminal = isE2B(task) && status === 'running' && role?.sandbox_id && e2bDashboard(role.sandbox_id);
         return `<article class="team-role ${['running','done','failed'].includes(status)?status:''}">
           <div class="team-role-title"><strong>${name}</strong><span>${roleLabels[status]}</span></div>
           <p>${esc(role?.summary || description)}</p>
+          ${systemLink(conversationLink(role), 'Разговор в OpenHands · ' + name)}
           ${role?.artifact ? `<code>${esc(role.artifact)}</code>` : ''}
-          ${role?.sandbox_id ? `<p class="role-sandbox">Песочница <code>${esc(role.sandbox_id)}</code>
-            ${terminal ? `<a class="sandbox-link" href="${esc(terminal)}" aria-label="Терминал роли «${name}»" target="_blank" rel="noopener noreferrer">Терминал</a>` : ''}</p>` : ''}
+          ${role?.sandbox_id ? `<p class="role-sandbox">Песочница <code>${esc(role.sandbox_id)}</code></p>` : ''}
           ${role?.duration_ms != null ? `<small>${(role.duration_ms/1000).toLocaleString('ru-RU',{maximumFractionDigits:1})} с</small>` : ''}
         </article>`;
       }).join('')}</div>
@@ -735,7 +766,7 @@ function renderDetailContent() {
   const next = taskNextAction(t);
   $('#task-detail').innerHTML = `
     <article class="detail-card">
-      <button class="task-back" data-action="close">К списку задач</button>
+      ${taskNavigation(t.id)}
       <div class="detail-header">
         <div>
           <h2 id="task-heading" tabindex="-1">${esc(t.title)}</h2>
@@ -743,19 +774,19 @@ function renderDetailContent() {
           <div class="task-meta">Обновлено ${esc(date(t.updated_at))}</div>
         </div>
         <div class="detail-actions">
-          ${badge(t.status)}
+          ${badge(t.status, t.status === 'running' ? deployedLabel(latestEnvironment(t)?.environment) : undefined)}
           ${preview ? `<a class="button primary" href="${esc(preview)}" target="_blank" rel="noopener noreferrer">Открыть приложение</a>` : ''}
           ${t.files?.length && state.tab==='code' ? `<a class="button outline" href="${taskPath(t.id,'/source.zip')}">Скачать код ↓</a>` : ''}
         </div>
       </div>
       ${historic ? `<p class="historic-note">${t.id === '62bafb7b06e3' ? 'Исторический пример' : 'Историческая задача'} · ${t.validation?.runtime === 'agent-substrate-gvisor' ? 'OpenHands и Agent Substrate' : 'OpenHands'}</p>` : ''}
       ${t.error ? `<div class="alert" role="alert">${esc(operatorError(t.error))}</div>` : ''}
-      ${next ? `<section class="next-step" aria-label="Следующий шаг">
+      ${next && !(state.tab === 'logs' && t.status === 'failed' && !next.actions) ? `<section class="next-step${t.status === 'failed' ? ' needs-attention' : ''}" aria-label="Следующий шаг">
         <div><h3>${next.title}</h3><p>${next.text}</p></div>
         ${next.actions ? `<div class="next-step-actions">${next.actions}</div>` : ''}
       </section>` : ''}
-      ${t.execution_mode === 'swarm' ? renderPDLC(t) : ''}
-      <div class="stage-track" ${t.execution_mode === 'swarm' ? 'hidden' : ''}>${stages.length ? stages.map(s => {
+      ${t.execution_mode === 'swarm' && state.tab === 'internals' ? renderPDLC(t) : ''}
+      <div class="stage-track" ${t.execution_mode === 'swarm' || state.tab !== 'internals' ? 'hidden' : ''}>${stages.length ? stages.map(s => {
         const awaitingReview = t.status === 'review' && ['Ревью','review'].includes(s.name) && s.status === 'running';
         const executing = s.status === 'running' && !awaitingReview;
         const status = awaitingReview ? badge('review','Ждёт ревью') : badge(executing ? 'active' : s.status);
@@ -806,21 +837,23 @@ function renderInternals(panel) {
 function renderChecks(panel) {
   const task = state.task;
   const validation = task.validation;
-  if (isE2B(task)) {
-    panel.innerHTML = validation?.runtime === 'e2b' ? `
+  if (sandboxName(task)) {
+    const runtime = validation?.runtime === 'e2b' ? 'архивной песочнице' : sandboxName(task);
+    panel.innerHTML = ['e2b','kata-clh'].includes(validation?.runtime) ? `
       <section class="validation-card" aria-labelledby="validation-heading">
-        <div class="service-card-header"><h3 id="validation-heading">Проверка запуска в E2B</h3>
+        <div class="service-card-header"><h3 id="validation-heading">Проверка запуска в ${runtime}</h3>
           ${validation.ok === true ? badge('success','Пройдена') : validation.ok === false ? badge('failed','Ошибка') : badge('unknown')}</div>
         <dl class="validation-evidence">
           ${validation.sandbox_id ? `<dt>Песочница</dt><dd><code>${esc(validation.sandbox_id)}</code></dd>` : ''}
           ${validation.health_status != null ? `<dt>GET /health</dt><dd>HTTP ${esc(validation.health_status)}</dd>` : ''}
         </dl>
+        ${task.business_scenario === 'missing-documents-v1' ? `<a class="button outline" href="/control-center?task=${encodeURIComponent(task.id)}&amp;stage=${encodeURIComponent('Проверка в Kata')}">Бизнес-проверка на станции контроля качества →</a>` : ''}
         ${validation.error ? `<p class="form-error">${esc(validation.error)}</p>` : ''}
-      </section>` : '<p class="empty">Результат проверки запуска появится после выполнения в E2B.</p>';
+      </section>` : `<p class="empty">Результат проверки запуска появится после выполнения в ${runtime}.</p>`;
     return;
   }
   const batch = task.parallel_checks;
-  if (!batch && !canCheck(task)) {
+  if (!batch) {
     panel.innerHTML = validation?.runtime === 'agent-substrate-gvisor' ? `
       <section class="validation-card">
         <h3>Проверка запуска в Agent Substrate</h3>
@@ -834,7 +867,6 @@ function renderChecks(panel) {
   const running = checks.filter(item => item.status === 'running').length;
   const failed = checks.filter(item => item.status === 'failed').length;
   const done = passed + failed;
-  const busy = batch?.status === 'running';
   const queued = checks.length - running - done;
   const checkLabels = {queued:batch?'В очереди':'Ожидает', running:'В работе', passed:'Успешно', failed:'Ошибка'};
   const selected = checks.find(item => item.index === state.checkIndex) || checks[0];
@@ -848,7 +880,6 @@ function renderChecks(panel) {
           <h3 id="checks-board-heading">Проверки Agent Substrate</h3>
           <p>Каждая карточка — отдельный запуск приложения. До ${batch?.concurrency || 4} одновременно.</p>
         </div>
-        ${canCheck(task) ? `<button class="button ${batch?'outline':'primary'}" data-action="parallel-checks" ${busy||state.busy?'disabled':''}>${busy?'Идут проверки…':batch?'Повторить проверку':'Запустить 20 проверок'}</button>` : ''}
       </div>
       <div class="checks-summary">
         <strong>${done}<span> / ${checks.length}</span></strong>
@@ -903,6 +934,7 @@ function renderDeployments(panel) {
         ${release?.release ? `<p class="release-id"><code>${esc(release.release)}</code></p>` : ''}
         ${release?.tests_passed === true ? `<p class="deployment-tests"><strong>Проверки пройдены</strong></p>
           ${results.length ? `<details><summary>Результаты (${results.length})</summary><ul>${results.map(test=>`<li>${esc(test.name)} · HTTP ${esc(test.status)}</li>`).join('')}</ul></details>` : ''}` : ''}
+        ${release || error ? systemLink(choreoLink('component',task.component,'/environments/release/'+environment),'Релиз в OpenChoreo') : ''}
         ${url ? `<a class="button outline deployment-url" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Открыть приложение</a>` : ''}
         ${error ? `<p class="form-error">${esc(error)}</p>` : ''}
         ${blocker ? `<p id="blocker-${environment}" class="blocker">${blocker}</p>` : ''}
@@ -1111,7 +1143,7 @@ function renderSubstrateChecks() {
       ${badge(t.validation.ok ? 'completed' : 'failed')}
       ${t.validation.health_status != null ? `<span class="subtle">HTTP ${esc(t.validation.health_status)}</span>` : ''}
       <code>${esc(t.validation.actor)}</code>
-      ${canCheck(t) || t.parallel_checks ? `<a class="checks-row-action" href="${url}&amp;tab=checks">${passed != null ? `${passed} из ${t.parallel_checks.checks.length} успешно` : '20 проверок'}</a>` : ''}
+      ${t.parallel_checks ? `<a class="checks-row-action" href="${url}&amp;tab=checks">${passed != null ? `${passed} из ${t.parallel_checks.checks.length} успешно` : '20 проверок'}</a>` : ''}
     </div>`;
   }).join('') : '<p class="subtle">Сохранённых результатов пока нет.</p>');
 }
@@ -1186,6 +1218,11 @@ async function refresh() {
   }
 }
 function showCreateForm(open = true) {
+  const dedicated = open && new URLSearchParams(location.search).get('from') === 'control-center';
+  document.body.classList.toggle('creating-from-center', dedicated);
+  $('#create-hint').textContent = dedicated ? 'Сохраните задачу, затем нажмите «Запустить цикл».' :
+    'Опишите приложение. Команду можно запустить на следующем экране.';
+  $('#workspace-title').hidden = open;
   $('#create-panel').hidden = !open;
   $('#start-project').setAttribute('aria-expanded', String(open));
   $('#start-project').classList.toggle('primary', !open);
@@ -1202,15 +1239,10 @@ $('#create-form').addEventListener('invalid', event => {
   if (options) options.open = true;
 }, true);
 $('#start-project').addEventListener('click', () => {
-  showCreateForm($('#create-panel').hidden);
+  const open = $('#create-panel').hidden;
+  if (!open && new URLSearchParams(location.search).has('create')) updateAddress({view:'tasks'});
+  showCreateForm(open);
   if ($('#create-panel').hidden) $('#start-project').focus();
-});
-$('#fill-example').addEventListener('click', () => {
-  if (!$('#title').value.trim()) $('#title').value = 'Каталог сервисов';
-  if (!$('#prompt').value.trim()) {
-    $('#prompt').value = 'Сделай каталог внутренних сервисов. Покажи карточки с названиями и описаниями, добавь поиск по названию и покажи, сколько сервисов найдено.';
-  }
-  $('#prompt').focus();
 });
 const repositoryName = $('#repository-name');
 const repositoryBranch = $('#repository-branch');
@@ -1456,6 +1488,7 @@ function useRepositoryBranch(name) {
   showCreateForm();
 }
 
+$('#create-form').addEventListener('reset', () => { $('#accounting-check-option').hidden = true; });
 $('#create-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (state.busy) return;
@@ -1482,7 +1515,12 @@ $('#create-form').addEventListener('submit', async event => {
   error.hidden = true;
   try {
     const repository = source ? {name:repositoryName.value, branch:repositoryBranch.value, sha} : undefined;
-    const task = await api('/api/tasks', {title,prompt,slug,model_provider:'codex',execution_mode:'swarm',start:false,repository});
+    const scenario = $('#accounting-check').checked ? 'missing-documents-v1' : undefined;
+    const task = await api('/api/tasks', {title,prompt,slug,model_provider:'qwen4',execution_mode:'swarm',start:false,repository,business_scenario:scenario});
+    if (new URLSearchParams(location.search).get('from') === 'control-center') {
+      location.assign('/control-center?task=' + encodeURIComponent(task.id));
+      return;
+    }
     $('#create-form').reset();
     $('#repository-options').open = false;
     showCreateForm(false);
@@ -1502,17 +1540,19 @@ $('#create-form').addEventListener('submit', async event => {
   }
 });
 $('#refresh').addEventListener('click', refresh);
-$('#search').addEventListener('input', renderTasks);
-$('#filter').addEventListener('change', updateTaskList);
-$('#environment-filter').addEventListener('change', updateTaskList);
+$('#search').addEventListener('input', () => updateTaskList(true));
+$('#filter').addEventListener('change', () => updateTaskList());
+$('#environment-filter').addEventListener('change', () => updateTaskList());
 
-function updateTaskList() {
+function updateTaskList(replace = false) {
   const filter = $('#filter').value;
   const environment = $('#environment-filter').value;
-  updateAddress({view:'tasks', ...(filter !== 'all' ? {filter} : {}), ...(environment !== 'all' ? {environment} : {})});
+  const query = $('#search').value;
+  updateAddress({view:'tasks', ...(query ? {q:query} : {}), ...(filter !== 'all' ? {filter} : {}),
+    ...(environment !== 'all' ? {environment} : {})}, replace);
   renderTasks();
 }
-function closeTask(filter = 'all', environment = 'all', preserveSearch = false) {
+function closeTask(filter = 'all', environment = 'all', query = '') {
   state.taskVersion++;
   state.taskLoading = false;
   state.selected = null;
@@ -1520,7 +1560,7 @@ function closeTask(filter = 'all', environment = 'all', preserveSearch = false) 
   state.actionError = null;
   $('#filter').value = filter;
   $('#environment-filter').value = environment;
-  if (!preserveSearch) $('#search').value = '';
+  $('#search').value = query;
   setView('tasks');
   updateTaskList();
   focusHeading('#tasks-heading');
@@ -1531,7 +1571,14 @@ async function selectTab(tab, focus = false) {
   updateAddress({task:state.selected, ...(tab !== 'internals' ? {tab} : {})});
   if (tab === 'logs') state.stage = null;
   renderDetail(false);
-  if (focus) ($(`#tab-${tab}`) || $('.more-tabs summary'))?.focus({preventScroll:true});
+  if (focus) {
+    const target = $(`#tab-${tab}`);
+    if (target) target.focus({preventScroll:true});
+    else {
+      focusHeading('#tab-content');
+      $('#tab-content')?.scrollIntoView({block:'start'});
+    }
+  }
   if (tab === 'code') await loadFiles();
 }
 
@@ -1541,6 +1588,10 @@ document.addEventListener('click', async event => {
   if (button.dataset.template) {
     const template = TASK_TEMPLATES[button.dataset.template];
     if (template) {
+      $('#task-examples').open = false;
+      const accounting = button.dataset.template === 'accounting';
+      $('#accounting-check-option').hidden = !accounting;
+      $('#accounting-check').checked = accounting;
       $('#title').value = template.title;
       $('#prompt').value = template.prompt;
       $('#prompt').dispatchEvent(new Event('input', {bubbles:true}));
@@ -1597,9 +1648,15 @@ document.addEventListener('click', async event => {
     case 'runtime-refresh': return loadRuntime();
     case 'approve':
     case 'autopilot':
-    case 'parallel-checks':
     case 'retry': return mutate(action, {});
-    case 'close': return closeTask($('#filter').value,$('#environment-filter').value,true);
+    case 'close': {
+      const previous = new URLSearchParams(history.state?.taskList);
+      const id = state.selected;
+      closeTask(previous.get('filter') || 'all', previous.get('environment') || 'all', previous.get('q') || '');
+      state.focusListTask = id;
+      focusReturningTask();
+      return;
+    }
     case 'all-logs':
       state.stage = null;
       return renderPanel();
@@ -1668,6 +1725,7 @@ function restoreLocation() {
     $('#substrate-checks').scrollIntoView({block:'start'});
   } else if (['guide','services','repositories','tasks'].includes(view)) {
     if (view === 'tasks') {
+      $('#search').value = params.get('q') || '';
       const filter = $('#filter');
       const environment = $('#environment-filter');
       filter.value = [...filter.options].some(option => option.value === params.get('filter')) ? params.get('filter') : 'all';
@@ -1675,6 +1733,7 @@ function restoreLocation() {
       renderTasks();
     }
     setView(view);
+    if (view === 'tasks' && params.get('create') === '1') showCreateForm();
     if (view === 'repositories') refreshRepositoryWorkspace();
   } else {
     setView('overview');

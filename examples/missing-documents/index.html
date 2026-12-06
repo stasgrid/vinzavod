@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Недостающие документы · Сверка реестров</title>
+<style>
+:root{color-scheme:light;--ink:#17263a;--sub:#4c6275;--quiet:#647686;--line:#d5dfe6;--page:#f4f7f9;--paper:#fff;--blue:#245aa9;--blue-deep:#184782;--pale:#edf4fd;--ok:#176551;--orange:#914500;--red:#983e40;font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--page);font-size:15px}
+*{box-sizing:border-box}body{margin:0}button,input,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #4986c3;outline-offset:3px}button{color:inherit}h1,h2,h3,p{margin:0}button,.file{transition:background .12s,border-color .12s}button:hover:enabled{filter:brightness(.95)}[hidden]{display:none!important}
+header{background:#152e4a;color:#fff}.bar,main{max-width:1220px;margin:auto;padding-left:clamp(18px,4vw,56px);padding-right:clamp(18px,4vw,56px)}.bar{min-height:60px;display:flex;align-items:center;gap:12px}.brand{font-weight:730;font-size:16px;letter-spacing:-.3px}.mark{width:26px;height:26px;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:3px;transform:rotate(-5deg)}.mark i{border-radius:1.5px;background:#d6e8fa}.mark i:last-child{background:#81b7f4}.section-label{color:#c7d7e6;font-size:13px;border-left:1px solid #597087;margin-left:4px;padding-left:15px}
+main{padding-top:clamp(28px,4vw,51px);padding-bottom:60px}.mast,.grouphead,.controls,.titlegroup,.results-head,.pagecontrols,.dialoghead{display:flex;align-items:center;justify-content:space-between;gap:16px}.mast{align-items:flex-start;margin-bottom:32px}.mast h1{font-size:clamp(32px,4.2vw,53px);letter-spacing:-.055em;font-weight:720;line-height:1.05}.mast p{margin-top:13px;color:var(--sub);max-width:680px;line-height:1.55}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:39px;border:1px solid #c6d3dd;background:var(--paper);border-radius:7px;font-size:14px;font-weight:620;padding:8px 14px;white-space:nowrap}.primary{background:var(--blue);border-color:var(--blue);color:#fff}.link{border:0;background:transparent;color:var(--blue-deep);padding:4px 1px;text-decoration:underline;text-decoration-color:#afc2d7;text-underline-offset:3px;font-size:13px;font-weight:600}.panel{background:var(--paper);border:1px solid var(--line);border-radius:13px;box-shadow:0 2px 6px #16314f05}.imports{padding:clamp(18px,2.4vw,28px)}h2{font-size:23px;letter-spacing:-.04em}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:18px}.file{border:1px dashed #9fb3c5;background:#f8fafc;border-radius:9px;padding:17px 18px;display:flex;align-items:center;gap:14px;min-height:84px;position:relative;text-align:left;width:100%}.file:hover,.file.drag{background:var(--pale);border-color:var(--blue)}.file.ready{background:#f2f8f6;border:1px solid #b1cec2}.file .icon{background:#fff;border:1px solid #cdd9e2;border-radius:8px;display:grid;place-items:center;flex:none;width:39px;height:45px;color:#577587}.file.ready .icon{color:var(--ok);border-color:#b9d1c7}.file .words{min-width:0}.file strong{font-size:15px;display:block}.file small{color:var(--sub);display:block;overflow-wrap:anywhere;line-height:1.4;margin-top:3px;font-size:13px}.file .plus{margin-left:auto;font-size:20px;line-height:1;color:#527696}.paper-icon{width:16px;height:21px;border:1.7px solid currentColor;border-radius:2px;position:relative;display:block}.paper-icon:before,.paper-icon:after{content:"";position:absolute;left:3px;right:3px;top:7px;height:1.5px;background:currentColor}.paper-icon:after{top:12px;right:5px}.controls{align-items:flex-end;margin-top:16px}.hint{font-size:13px;line-height:1.55;color:var(--sub)}.hint .link{margin-left:4px}.samples{margin-top:16px;background:#f6f9fc;padding:14px 16px;border-radius:7px;font-size:13px;color:var(--sub);line-height:1.55}.samples p+p{margin-top:6px}.samples .link{margin-right:16px}.error{color:#8e3233;background:#fff2ef;border:1px solid #efc3b9;border-radius:7px;padding:12px 14px;margin-top:15px;line-height:1.4}.results{margin-top:30px}.results-head{margin-bottom:15px}.results-head h2{outline:none}.statgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0 16px}.stat{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:14px 16px;display:flex;flex-direction:column;gap:5px}.stat strong{font-variant-numeric:tabular-nums;font-size:27px;font-weight:650;letter-spacing:-.055em}.stat span{font-size:13px;color:var(--sub)}.stat.warn strong{color:var(--orange)}.stat.diff strong{color:var(--red)}.stat.ok strong{color:var(--ok)}.empty{text-align:center;padding:35px 20px 38px}.empty .paper-icon{margin:0 auto 13px;color:#8da1b3}.empty h3{font-size:16px}.empty p{color:var(--sub);font-size:14px;line-height:1.5;margin:6px auto 0}.toolbar{padding:15px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.tabs{display:flex;border:1px solid #cedae4;border-radius:7px;background:#f2f5f8;padding:3px}.tab{border:0;border-radius:4px;padding:7px 10px;background:transparent;font-size:13px;color:var(--sub);font-weight:610}.tab[aria-pressed=true]{color:var(--blue-deep);background:white;box-shadow:0 1px 3px #223a5622}.search{border:1px solid #c7d4df;border-radius:7px;min-width:220px;padding:8px 10px;background:#fff;color:var(--ink);font-size:14px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}th,td{padding:12px 13px;vertical-align:middle;border-top:1px solid #e1e7eb}th{font-size:12px;color:#52677b;background:#f6f8fb;white-space:nowrap;font-weight:650}td:first-child,th:first-child{padding-left:17px}td:first-child{min-width:150px;overflow-wrap:anywhere}.doc{display:block;color:var(--sub);font-size:12px;margin-top:3px}.money{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}.status{border-radius:5px;display:inline-block;padding:4px 7px;font-size:12px;font-weight:650;white-space:nowrap}.missing{background:#ffead6;color:#814000}.difference{background:#fce5e4;color:#88363a}.received{background:#dff1e8;color:#195c42}.unexpected{background:#eee9fb;color:#5a4789}.pagecontrols{padding:10px 15px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}.pagecontrols .btn{min-height:30px;padding:4px 9px}.pagebuttons{display:flex;gap:6px}dialog{border:1px solid var(--line);border-radius:14px;width:min(560px,calc(100vw - 30px));padding:24px;color:var(--ink);box-shadow:0 18px 70px #11243c33}dialog::backdrop{background:#0d21347a}.dialoghead{align-items:flex-start}.dialoghead h2{font-size:21px}.close{background:transparent;border:0;font-size:22px;line-height:1;padding:2px 5px}textarea{width:100%;height:240px;padding:12px;margin:15px 0;border:1px solid #bbcbd9;border-radius:7px;resize:vertical;font-size:14px;line-height:1.5;color:var(--ink)}.dialogfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.message{font-size:13px;color:var(--sub)}
+@media(max-width:700px){.grid{grid-template-columns:1fr;gap:10px}.mast{flex-wrap:wrap;gap:13px;margin-bottom:21px}.mast p{margin-top:9px}.controls{align-items:flex-start;flex-direction:column}.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar{align-items:stretch}.search{width:100%;min-width:0}.section-label{font-size:12px}.file{min-height:75px}.tabs{max-width:100%}.tab{white-space:normal}.results{margin-top:23px}.hint .link{margin-left:0}}
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand">Бухгалтерия</span><span class="section-label">Сверка реестров</span></div></header>
+<main>
+<div class="mast"><div><h1>Недостающие документы</h1><p>Сопоставьте ожидаемые и полученные документы, проверьте суммы и подготовьте запрос контрагенту.</p></div><button class="btn" id="demo" type="button">Открыть пример</button></div>
+<section class="panel imports" aria-labelledby="imports-title">
+<div class="grouphead"><h2 id="imports-title">Реестры для сверки</h2></div>
+<div class="grid">
+<button class="file" id="pick-expected" type="button"><span class="icon" aria-hidden="true"><i class="paper-icon"></i></span><span class="words"><strong>Ожидаемые документы</strong><small id="meta-expected">Выберите или перетащите файл</small></span><span class="plus" aria-hidden="true">＋</span></button>
+<button class="file" id="pick-received" type="button"><span class="icon" aria-hidden="true"><i class="paper-icon"></i></span><span class="words"><strong>Полученные документы</strong><small id="meta-received">Выберите или перетащите файл</small></span><span class="plus" aria-hidden="true">＋</span></button>
+<input hidden id="input-expected" type="file" accept=".xlsx,.csv"><input hidden id="input-received" type="file" accept=".xlsx,.csv">
+</div>
+<div class="controls"><div class="hint">Excel (.xlsx) или CSV · до 1 МиБ и 5 000 строк на реестр<br><button id="formats" class="link" aria-controls="sample-info" aria-expanded="false">Формат и образцы файлов</button></div><button class="btn primary" id="compare" disabled>Сверить реестры</button></div>
+<div id="sample-info" class="samples" hidden><p>В первой непустой строке укажите «Контрагент», «Документ» и «Сумма». Суммы — в рублях с точностью до копейки. Номера с ведущими нулями храните как текст. В Excel используется первый лист. Замените формулы значениями.</p><p>Каждая пара «контрагент + документ» встречается один раз в каждом реестре. CSV можно сохранить в UTF-8 или Windows-1251. Для повторной сверки нажмите на нужный реестр и выберите исправленный файл.</p><button class="link" id="sample-expected">Образец ожидаемых (.csv)</button><button class="link" id="sample-received">Образец полученных (.csv)</button></div>
+<p class="error" id="error" role="alert" hidden></p>
+</section>
+<section class="results" aria-labelledby="result-title"><div class="results-head"><h2 id="result-title" tabindex="-1">Результаты сверки</h2><button class="link" id="reset" hidden>Очистить данные</button></div>
+<div id="initial" class="panel empty"><i class="paper-icon" aria-hidden="true"></i><h3>Реестры ещё не сверены</h3><p>Загрузите два файла или откройте пример с готовыми документами.</p></div>
+<div id="results" hidden><div class="statgrid" id="stats"></div><div class="panel">
+<div class="toolbar"><div class="tabs" aria-label="Фильтр по статусу" role="group"><button class="tab" id="all" aria-pressed="false">Все документы</button><button class="tab" id="open" aria-pressed="true">Требуют проверки</button></div><input id="query" class="search" type="search" aria-label="Контрагент или номер документа" placeholder="Контрагент или документ"></div>
+<div class="scroll"><table><thead><tr><th scope="col">Контрагент / документ</th><th scope="col">Статус</th><th scope="col" class="money">Ожидалось, ₽</th><th scope="col" class="money">Получено, ₽</th><th scope="col" class="money" title="Ожидалось минус получено">Разница, ₽</th><th scope="col">Запрос</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="empty" id="no-matches" hidden><h3>Документы не найдены</h3><p>Проверьте фильтр и строку поиска.</p></div>
+<div class="pagecontrols"><span id="range"></span><div class="pagebuttons" id="pager"><button class="btn" id="back" aria-label="Предыдущая страница">←</button><button class="btn" id="next" aria-label="Следующая страница">→</button></div></div></div></div>
+</section>
+<dialog id="request"><div class="dialoghead"><h2 id="party-title">Запрос контрагенту</h2><button class="close" aria-label="Закрыть" id="close">×</button></div><p class="hint">Проверьте текст перед отправкой.</p><textarea id="letter" aria-label="Текст запроса"></textarea><div class="dialogfoot"><button class="btn primary" id="copy">Скопировать текст</button><span class="message" id="copied" role="status"></span></div></dialog>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const sides = ['expected', 'received'];
+const names = {expected:'Ожидаемые документы', received:'Полученные документы'};
+const statuses = {missing:'Отсутствует', received:'Получен', difference:'Расхождение', unexpected:'Вне плана'};
+const counts = [['missing','Отсутствуют','warn'],['difference','С расхождением','diff'],['unexpected','Вне плана',''],['received','Совпадают','ok']];
+const registers = {expected:null, received:null};
+const fileNames = {expected:'', received:''};
+const rubles = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:0});
+const pageSize = 50;
+let rows = null, busy = false, unresolved = true, page = 0;
+function element(tag, value, css) {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  if (css) node.className = css;
+  return node;
+}
+function money(n) {
+  const absolute = Math.abs(n);
+  return (n < 0 ? '−' : '') + rubles.format(Math.trunc(absolute / 100)) + ',' + String(absolute % 100).padStart(2, '0');
+}
+function errorMessage(message='') {
+  byId('error').textContent = message;
+  byId('error').hidden = !message;
+}
+async function request(path, options) {
+  const response = await fetch(path, options);
+  if (response.status === 413) throw Error('Объём запроса превышает 1 МиБ. Сократите реестры.');
+  const data = await response.json().catch(() => { throw Error('Сервис недоступен. Повторите попытку.'); });
+  if (!response.ok) {
+    const detail = data.error || data.detail;
+    if (typeof detail === 'string') throw Error(detail);
+    throw Error('Не удалось обработать запрос. Код '+response.status+'.');
+  }
+  return data;
+}
+function update() {
+  for (const id of sides) {
+    const ready = registers[id] !== null, btn = byId('pick-'+id);
+    btn.disabled = busy;
+    btn.classList.toggle('ready',ready);
+    btn.setAttribute('aria-label',(ready?'Заменить файл. ':'Выбрать файл. ') + names[id]);
+    btn.querySelector('.plus').textContent = ready ? '↺' : '＋';
+    byId('meta-'+id).textContent = ready ? fileNames[id]+' · строк: '+registers[id].length : 'Выберите или перетащите файл';
+    byId('sample-'+id).disabled = busy;
+  }
+  byId('demo').disabled = busy;
+  byId('compare').disabled = busy || sides.some(id => registers[id] === null);
+  byId('reset').hidden = sides.every(id => registers[id] === null);
+  byId('reset').disabled = busy;
+  byId('results').hidden = rows === null;
+  byId('initial').hidden = rows !== null;
+}
+async function perform(fn) {
+  if (busy) return;
+  busy = true;
+  errorMessage(); update();
+  try { await fn(); }
+  catch (error) { errorMessage(error instanceof TypeError ? 'Ошибка соединения. Повторите попытку.' : error.message); }
+  finally { busy = false; update(); }
+}
+function importFile(id, file) {
+  if (!file) return;
+  perform(async () => {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!['xlsx','csv'].includes(ext)) throw Error('Выберите Excel (.xlsx) или CSV.');
+    if (file.size > 1024 * 1024) throw Error('Размер файла превышает 1 МиБ. Сократите реестр.');
+    const data = await request('api/import/'+ext, {method:'POST', body:file, headers:{'Content-Type':'application/octet-stream'}});
+    registers[id] = data.rows; fileNames[id] = file.name; rows = null;
+  });
+}
+function displayResult(result) {
+  rows = result.rows;
+  byId('query').value = ''; page = 0; unresolved = true;
+  byId('stats').replaceChildren(...counts.map(([status,name,css]) => {
+    const box = element('div',undefined,'stat '+css);
+    box.append(element('strong', rows.filter(r => r.status === status).length),element('span',name));
+    return box;
+  }));
+  update(); render(); byId('result-title').focus();
+}
+function compare(input) {
+  const body = JSON.stringify(input);
+  if (new Blob([body]).size > 1024 * 1024) throw Error('Два реестра вместе превышают лимит запроса в 1 МиБ после импорта. Разделите сверку по контрагентам.');
+  return request('api/reconcile',{method:'POST', headers:{'Content-Type':'application/json'},body});
+}
+function openRequest(party, partyKey) {
+  const items = rows.filter(r => r.party_key === partyKey && r.status !== 'received');
+  const lines = items.map(r => {
+    if (r.status === 'missing') return '• '+r.document+' — просим прислать документ на '+money(r.expected_kopecks)+' ₽.';
+    if (r.status === 'unexpected') return '• '+r.document+' — получен документ на '+money(r.actual_kopecks)+' ₽. Просим уточнить основание.';
+    return '• '+r.document+' — ожидалось '+money(r.expected_kopecks)+' ₽, в полученном документе '+money(r.actual_kopecks)+' ₽. Просим проверить сумму.';
+  });
+  byId('party-title').textContent = party;
+  byId('letter').value = ['Добрый день!','','По итогам сверки с '+party+' просим уточнить следующие позиции:',...lines,'','Спасибо!'].join('\n');
+  byId('copied').textContent = ''; byId('request').showModal();
+}
+function render() {
+  if (rows === null) return;
+  byId('all').setAttribute('aria-pressed',String(!unresolved)); byId('open').setAttribute('aria-pressed',String(unresolved));
+  const term = byId('query').value.trim().toLocaleLowerCase('ru');
+  const items = rows.filter(r => (!unresolved || r.status !== 'received') && (r.party+' '+r.document).toLocaleLowerCase('ru').includes(term));
+  const start = page * pageSize;
+  byId('rows').replaceChildren(...items.slice(start,start+pageSize).map(r => {
+    const tr = element('tr'), party = element('td'), state = element('td'), action = element('td');
+    party.append(element('strong',r.party),element('span',r.document,'doc'));
+    state.append(element('span',statuses[r.status],'status '+r.status));
+    if (r.status !== 'received') {
+      const btn = element('button','Запрос','link');
+      btn.setAttribute('aria-label','Подготовить запрос — '+r.party); btn.onclick = () => openRequest(r.party, r.party_key);
+      action.append(btn);
+    } else { action.textContent = '—'; }
+    tr.append(party,state,element('td',r.status === 'unexpected'?'—':money(r.expected_kopecks),'money'),
+        element('td',r.status === 'missing'?'—':money(r.actual_kopecks),'money'),
+        element('td',money(r.difference_kopecks),'money'),action);
+    return tr;
+  }));
+  byId('no-matches').hidden = items.length > 0;
+  byId('range').textContent = items.length ? (start+1)+'–'+Math.min(start+pageSize,items.length)+' из '+items.length : 'Показано 0 документов';
+  byId('pager').hidden = items.length <= pageSize;
+  byId('back').disabled = page === 0;
+  byId('next').disabled = start + pageSize >= items.length;
+}
+for (const id of sides) {
+  const btn = byId('pick-'+id), input = byId('input-'+id);
+  btn.onclick = () => input.click();
+  input.onchange = () => { const file = input.files[0]; input.value = ''; importFile(id,file); };
+  btn.ondragover = event => { event.preventDefault(); if (!busy) btn.classList.add('drag'); };
+  btn.ondragleave = () => btn.classList.remove('drag');
+  btn.ondrop = event => {
+    event.preventDefault(); btn.classList.remove('drag');
+    if (event.dataTransfer.files.length === 1) importFile(id,event.dataTransfer.files[0]);
+    else errorMessage('Выберите один файл для этого реестра.');
+  };
+  byId('sample-'+id).onclick = () => perform(async () => {
+    const data = await request('api/demo');
+    const csv = ['Контрагент;Документ;Сумма',...data[id].map(r => [r.party,r.document,r.amount.replace('.',',')].map(v=>'"'+v.replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+    const a = element('a'); a.href = url; a.download = names[id]+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+  });
+}
+byId('compare').onclick = () => perform(async () => displayResult(await compare(registers)));
+byId('demo').onclick = () => perform(async () => {
+  const data = await request('api/demo'); const result = await compare(data);
+  for (const id of sides) { registers[id] = data[id]; fileNames[id] = 'Пример'; }
+  displayResult(result);
+});
+byId('formats').onclick = () => { const box = byId('sample-info'); box.hidden = !box.hidden; byId('formats').setAttribute('aria-expanded',String(!box.hidden)); };
+byId('reset').onclick = () => { for (const id of sides) registers[id] = null; rows = null; errorMessage(); update(); };
+for (const id of ['all','open']) byId(id).onclick = () => { unresolved = id === 'open'; page = 0; render(); };
+byId('query').oninput = () => { page = 0; render(); };
+byId('next').onclick = () => { page++; render(); };
+byId('back').onclick = () => { page--; render(); };
+byId('close').onclick = () => byId('request').close();
+byId('copy').onclick = async () => {
+  const box = byId('letter');
+  try {
+    if (!navigator.clipboard) throw Error();
+    await navigator.clipboard.writeText(box.value);
+  } catch {
+    box.focus(); box.select();
+    if (!document.execCommand('copy')) { byId('copied').textContent = 'Текст выделен. Нажмите Ctrl+C или ⌘C.'; return; }
+  }
+  byId('copied').textContent = 'Текст скопирован.';
+};
+update();
+</script>
+</body></html>

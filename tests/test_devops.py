@@ -11,16 +11,21 @@ HEALTHY = {'deployed': True, 'tests_passed': True, 'release_binding_ready': True
 
 def review_task(store):
     task = store.create('Демо', 'Сервис', 'demo', execution_mode='swarm', autopilot=True)
-    return store.update(task['id'], status='review', files=[{'path': 'app.py', 'content': ''}],
-                        validation={'ok': True, 'health_status': 200},
+    files = [{'path':'app.py', 'content':'print(1)'}]
+    return store.update(task['id'], status='review', files=files,
+                        validation={'runtime':'kata-clh','ok':True,'health_status':200,'root_status':200,
+                                    'sandbox_id':'kata-test','sha256':devops.source_digest(files)},
                         swarm=[{'id': 'reviewer', 'status': 'done'}])
 
 
-def test_gate_requires_reviewer_and_e2b(tmp_path):
+def test_gate_requires_reviewer_and_kata_evidence_for_current_sources(tmp_path):
     task = review_task(Store(tmp_path))
     assert devops.gate_errors(task) == []
     assert devops.gate_errors({**task, 'swarm': [{'id': 'reviewer', 'status': 'failed'}]})
     assert devops.gate_errors({**task, 'validation': {'ok': False}})
+    for invalid in [{'runtime':'e2b'},{'root_status':503},{'health_status':500},{'sandbox_id':''},{'sha256':''}]:
+        assert devops.gate_errors({**task, 'validation':{**task['validation'], **invalid}})
+    assert devops.gate_errors({**task, 'files':[{'path':'app.py','content':'print(2)'}]})
     assert devops.gate_errors({**task, 'status': 'generating'})
 
 

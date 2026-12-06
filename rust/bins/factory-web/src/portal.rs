@@ -23,6 +23,11 @@ const ASSETS: &[(&str, &[u8], &str)] = &[
         "text/html; charset=utf-8",
     ),
     (
+        "enterprise-control-center.html",
+        include_bytes!("../../../../static/enterprise-control-center.html"),
+        "text/html; charset=utf-8",
+    ),
+    (
         "app.js",
         include_bytes!("../../../../static/app.js"),
         "text/javascript; charset=utf-8",
@@ -223,8 +228,26 @@ impl Portal {
                 web::method_not_allowed("GET, HEAD")
             }
         };
-        if path == "/" {
-            return get_only(&|| self.index(&parts, session.as_ref()));
+        if matches!(path, "/" | "/control-center") {
+            let query = parts.uri.query().unwrap_or_default();
+            let workspace_link = path == "/"
+                && url::form_urlencoded::parse(query.as_bytes()).any(|(key, value)| {
+                    matches!(
+                        (key.as_ref(), value.as_ref()),
+                        ("task", _)
+                            | ("system", "substrate")
+                            | (
+                                "view",
+                                "tasks" | "services" | "repositories" | "guide" | "overview"
+                            )
+                    )
+                });
+            let name = if workspace_link {
+                "index.html"
+            } else {
+                "enterprise-control-center.html"
+            };
+            return get_only(&|| Self::workspace_page(&parts, name, session.as_ref()));
         }
         if path == "/changes" {
             return get_only(&|| page(&parts, "changes.html"));
@@ -267,8 +290,8 @@ impl Portal {
         web::not_found()
     }
 
-    fn index(&self, parts: &Parts, session: Option<&Session>) -> Reply {
-        let Some((page, content_type)) = named_asset("index.html") else {
+    fn workspace_page(parts: &Parts, name: &str, session: Option<&Session>) -> Reply {
+        let Some((page, content_type)) = named_asset(name) else {
             return web::not_found();
         };
         let (body, cache) = match session {

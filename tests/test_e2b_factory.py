@@ -42,15 +42,15 @@ def test_qwen_uses_native_json_with_a_local_output_budget(monkeypatch):
                                      schema=ROLE_SCHEMAS['reviewer']))['approved']
 
 
-def test_status_requires_the_openchoreo_controller_and_refreshes_e2b_key(monkeypatch):
-    from factory import cluster, e2b_runtime, model
+def test_status_shows_actual_kata_capacity_and_openchoreo_controller(monkeypatch):
+    from factory import cluster, kata_runtime, model, release_harness
 
     replicas = 0
-    configured = False
+    pool = {'configured':None, 'available':None, 'ready_replicas':None}
     monkeypatch.setattr(cluster, '_cached', {'at':0, 'value':None})
     monkeypatch.setattr(cluster, 'read_status', lambda path, default: default)
     monkeypatch.setattr(model, 'local_available', lambda: True)
-    monkeypatch.setattr(e2b_runtime, 'configured', lambda: configured)
+    monkeypatch.setattr(kata_runtime, 'readiness', lambda: pool.copy())
 
     def kube(*arguments, **kwargs):
         if arguments[:2] == ('get','nodes'):
@@ -59,29 +59,46 @@ def test_status_requires_the_openchoreo_controller_and_refreshes_e2b_key(monkeyp
         return json.dumps({'metadata':{'generation':1},'status':{'observedGeneration':1,'availableReplicas':replicas}})
 
     monkeypatch.setattr(cluster, 'kube', kube)
-    status = cluster.status()
-    assert status['deployment']['available'] is False
-    assert status['e2b']['available'] is False
-    configured = True
-    assert cluster.status()['e2b']['available'] is True
+    for configured, capacity, expected_state in [
+        (None,None,'unknown'), (False,0,'unavailable'), (True,0,'pending'), (True,1,'ready'),
+    ]:
+        pool.update(configured=configured, available=capacity > 0 if capacity is not None else None,
+                    ready_replicas=capacity)
+        status = cluster.status()
+        kata = status['kata']
+        assert all(kata[k] == v for k,v in pool.items())
+        assert kata['detail']
+        components = {component['name']:component['status'] for component in status['components']}
+        assert components['Kata Agent Sandbox'] == expected_state
+        assert 'E2B' not in components
+        assert release_harness.readiness()['kata_ready_replicas'] == capacity
+        assert status['deployment']['available'] is False
     replicas = 1
     cluster._cached['at'] = 0
     assert cluster.status()['deployment']['available'] is True
 
 
-def test_missing_e2b_blocks_start_but_keeps_draft(tmp_path, monkeypatch):
-    from factory import e2b_runtime
+def test_new_tasks_require_kata_and_start_without_e2b(tmp_path, monkeypatch):
+    from factory import e2b_runtime, kata_runtime, model
 
+    available = False
+    monkeypatch.setattr(kata_runtime, 'configured', lambda: available)
     monkeypatch.setattr(e2b_runtime, 'configured', lambda: False)
+    monkeypatch.setattr(model.qwen_role, 'available', lambda: True)
+    monkeypatch.setattr(Pipeline, 'generate', lambda self, task_id: None)
     app = create_app(tmp_path)
     with TestClient(app, base_url='http://127.0.0.1') as client:
-        draft = client.post('/api/tasks', json={**PAYLOAD, 'start': False}).json()
-        assert draft['agent_runtime'] == 'e2b'
+        draft = client.post('/api/tasks', json={**PAYLOAD, 'start':False}).json()
+        assert draft['agent_runtime'] == 'kata-clh'
         assert draft['execution_mode'] == 'swarm'
-        assert client.post(f"/api/tasks/{draft['id']}/start", json={}).status_code == 503
+        path = f"/api/tasks/{draft['id']}/start"
+        assert client.post(path, json={}).status_code == 503
         assert client.post('/api/tasks', json=PAYLOAD).status_code == 503
         assert app.state.store.get(draft['id'])['status'] == 'draft'
         assert len(app.state.store.list()) == 1
+        available = True
+        assert client.post(path, json={}).status_code == 200
+        assert client.post('/api/tasks', json=PAYLOAD).status_code == 201
 
 
 def test_review_and_promotion_require_current_evidence(tmp_path):
@@ -101,7 +118,7 @@ def test_review_and_promotion_require_current_evidence(tmp_path):
 
 
 def test_factory_runs_four_role_sandboxes_and_checks_bundle_before_review(tmp_path, monkeypatch):
-    from factory import e2b_runtime, model
+    from factory import kata_runtime, model
 
     closed = []
     concurrent = Barrier(2, timeout=5)
@@ -110,7 +127,7 @@ def test_factory_runs_four_role_sandboxes_and_checks_bundle_before_review(tmp_pa
     @contextmanager
     def role_session(role):
         class Worker:
-            sandbox_id = f'e2b-{role}'
+            sandbox_id = f'kata-{role}'
 
             def check(self, result, files=None):
                 checks.append(role)
@@ -128,14 +145,14 @@ def test_factory_runs_four_role_sandboxes_and_checks_bundle_before_review(tmp_pa
             concurrent.wait()
         return json.dumps(RESPONSES[role])
 
-    def validate(files):
+    def validate(files, *, on_progress=None):
         assert checks[0] == 'analyst'
         assert set(checks) == set(closed) == set(RESPONSES)
         assert files == FILES
-        return {'ok': True, 'runtime': 'e2b', 'health_status': 200, 'sandbox_id': 'e2b-health'}
+        return {'ok': True, 'runtime': 'kata-clh', 'health_status': 200, 'root_status':200, 'sandbox_id': 'kata-health'}
 
-    monkeypatch.setattr(e2b_runtime, 'role_session', role_session)
-    monkeypatch.setattr(e2b_runtime, 'validate', validate)
+    monkeypatch.setattr(kata_runtime, 'role_session', role_session)
+    monkeypatch.setattr(kata_runtime, 'validate', validate)
     monkeypatch.setattr(model, 'complete', complete)
     app = create_app(tmp_path, start_workers=False)
     with TestClient(app, base_url='http://127.0.0.1') as client:
@@ -143,19 +160,19 @@ def test_factory_runs_four_role_sandboxes_and_checks_bundle_before_review(tmp_pa
         Pipeline(app.state.store).generate(task['id'])
         task = app.state.store.get(task['id'])
         assert task['status'] == 'review'
-        assert task['agent']['name'] == 'E2B'
-        assert task['validation']['sandbox_id'] == 'e2b-health'
-        assert {item['sandbox_id'] for item in task['swarm']} == {f'e2b-{role}' for role in RESPONSES}
+        assert task['agent']['name'] == 'Kata'
+        assert task['validation']['sandbox_id'] == 'kata-health'
+        assert {item['sandbox_id'] for item in task['swarm']} == {f'kata-{role}' for role in RESPONSES}
         assert (tmp_path / task['id'] / 'workspace' / 'Dockerfile').is_file()
 
 
 def test_runtime_failure_triggers_server_self_heal(tmp_path, monkeypatch):
-    from factory import e2b_runtime, model
+    from factory import kata_runtime, model
 
     @contextmanager
     def role_session(role):
         class Worker:
-            sandbox_id = f'e2b-{role}'
+            sandbox_id = f'kata-{role}'
 
             def check(self, result, files=None):
                 pass
@@ -175,14 +192,14 @@ def test_runtime_failure_triggers_server_self_heal(tmp_path, monkeypatch):
 
     attempts = []
 
-    def validate(files):
+    def validate(files, *, on_progress=None):
         attempts.append(files)
         if len(attempts) == 1:
-            raise e2b_runtime.E2BError('root_failed')
-        return {'ok': True, 'runtime': 'e2b', 'health_status': 200, 'sandbox_id': 'e2b-health'}
+            raise kata_runtime.KataError('root_failed')
+        return {'ok': True, 'runtime': 'kata-clh', 'health_status': 200, 'root_status':200, 'sandbox_id': 'kata-health'}
 
-    monkeypatch.setattr(e2b_runtime, 'role_session', role_session)
-    monkeypatch.setattr(e2b_runtime, 'validate', validate)
+    monkeypatch.setattr(kata_runtime, 'role_session', role_session)
+    monkeypatch.setattr(kata_runtime, 'validate', validate)
     monkeypatch.setattr(model, 'complete', complete)
     app = create_app(tmp_path, start_workers=False)
     with TestClient(app, base_url='http://127.0.0.1') as client:
@@ -192,18 +209,18 @@ def test_runtime_failure_triggers_server_self_heal(tmp_path, monkeypatch):
     assert task['status'] == 'review'
     assert len(attempts) == 2 and len(repairs) == 1 and 'send_header' in repairs[0]
     assert len(reviews) == 2 and 'errors' not in reviews[-1]
-    assert task['self_heal'] == [{'attempt': 1, 'role': 'server', 'error': str(e2b_runtime.E2BError('root_failed')),
+    assert task['self_heal'] == [{'attempt': 1, 'role': 'server', 'error': str(kata_runtime.KataError('root_failed')),
                                   'status': 'repaired'}]
 
 
 def test_self_heal_gives_up_after_limit(tmp_path, monkeypatch):
     import pytest
-    from factory import e2b_runtime, model, pipeline
+    from factory import kata_runtime, model, pipeline
 
     @contextmanager
     def role_session(role):
         class Worker:
-            sandbox_id = f'e2b-{role}'
+            sandbox_id = f'kata-{role}'
 
             def check(self, result, files=None):
                 pass
@@ -215,17 +232,17 @@ def test_self_heal_gives_up_after_limit(tmp_path, monkeypatch):
 
     calls = []
 
-    def validate(files):
+    def validate(files, *, on_progress=None):
         calls.append(1)
-        raise e2b_runtime.E2BError('health_failed')
+        raise kata_runtime.KataError('health_failed')
 
-    monkeypatch.setattr(e2b_runtime, 'role_session', role_session)
-    monkeypatch.setattr(e2b_runtime, 'validate', validate)
+    monkeypatch.setattr(kata_runtime, 'role_session', role_session)
+    monkeypatch.setattr(kata_runtime, 'validate', validate)
     monkeypatch.setattr(model, 'complete', complete)
     app = create_app(tmp_path, start_workers=False)
     with TestClient(app, base_url='http://127.0.0.1') as client:
         task = client.post('/api/tasks', json={**PAYLOAD, 'model_provider':'openai'}).json()
-        with pytest.raises(e2b_runtime.E2BError):
+        with pytest.raises(kata_runtime.KataError):
             Pipeline(app.state.store).generate(task['id'])
         repairs = app.state.store.get(task['id'])['self_heal']
     assert len(calls) == pipeline.MAX_SELF_HEAL + 1
@@ -316,3 +333,48 @@ def test_codex_skips_schemas_that_strict_mode_rejects(monkeypatch):
     model.complete('codex', 'Code', {}, schema=ROLE_SCHEMAS['server'])
     assert seen == [False, True]
     assert model.generation_slot('codex').__class__.__name__ == 'nullcontext'
+
+
+def test_kata_attempt_replaces_previous_evidence_and_survives_restart(tmp_path, monkeypatch):
+    import pytest
+    from factory import kata_runtime
+
+    app = create_app(tmp_path, start_workers=False)
+    store = app.state.store
+    task_id = store.create('Kata', 'Kata', 'kata')['id']
+    files = [{'path':'app.py', 'content':'print(1)'}]
+    attempts = []
+
+    def validate(_files, *, on_progress):
+        check = store.get(task_id)['kata_check']
+        assert check['events'] == [] and 'kernel' not in check and 'pod' not in check
+        attempts.append(check['id'])
+        claim = 'claim-' + str(len(attempts))
+        on_progress('requesting', claim=claim)
+        on_progress('waiting')
+        on_progress('assigned', pod=claim + '-pod')
+        on_progress('checking', node='kata-node')
+        check = store.get(task_id)['kata_check']
+        assert check['status'] == 'running' and check['claim'] == claim
+        assert [e['phase'] for e in check['events']] == ['requesting','waiting','assigned','checking']
+        if len(attempts) == 2:
+            raise kata_runtime.KataError('root_failed', 'GET / вернул HTTP 503.', health_status=200, root_status=503)
+        return {'ok':True, 'runtime':'kata-clh', 'sandbox_id':claim + '-pod', 'kernel':'first',
+                'health_status':200, 'root_status':200}
+
+    monkeypatch.setattr(kata_runtime, 'validate', validate)
+    pipeline = Pipeline(store)
+    pipeline.validate_task_sources(task_id, files)
+    assert store.get(task_id)['kata_check']['status'] == 'passed'
+    with pytest.raises(kata_runtime.KataError, match='HTTP 503'):
+        pipeline.validate_task_sources(task_id, files)
+    check = store.get(task_id)['kata_check']
+    assert len(set(attempts)) == 2 and 'kernel' not in check
+    assert (check['status'],check['pod'],check['root_status']) == ('failed','claim-2-pod',503)
+    assert check['events'][-1]['phase'] == 'failed' and check['error'] == 'GET / вернул HTTP 503.'
+    store.update(task_id, status='review', kata_check={'id':'third','status':'running','pod':'interrupted-pod',
+                                                      'events':[{'phase':'checking','time':check['events'][0]['time']}]})
+    with TestClient(create_app(tmp_path)):
+        interrupted = store.get(task_id)['kata_check']
+        assert interrupted['interrupted'] and interrupted['status'] == 'failed'
+        assert interrupted['pod'] == 'interrupted-pod' and interrupted['events'][-1]['phase'] == 'failed'

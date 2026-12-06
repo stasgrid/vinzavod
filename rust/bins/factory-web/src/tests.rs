@@ -444,6 +444,62 @@ async fn portal_routes() {
             "",
         ),
         ("GET", "/static/validate.cjs", "", "", 404, "", ""),
+        ("GET", "/", "", "", 200, "id=\"harness-form\"", ""),
+        (
+            "GET",
+            "/?utm_source=bookmark",
+            "",
+            "",
+            200,
+            "id=\"harness-form\"",
+            "",
+        ),
+        (
+            "GET",
+            "/?view=tasks&create=1",
+            "",
+            "",
+            200,
+            "id=\"create-panel\"",
+            "",
+        ),
+        (
+            "GET",
+            "/?view=overview",
+            "",
+            "",
+            200,
+            "id=\"overview-content\"",
+            "",
+        ),
+        (
+            "GET",
+            "/?system=substrate",
+            "",
+            "",
+            200,
+            "id=\"substrate-checks\"",
+            "",
+        ),
+        (
+            "GET",
+            "/control-center?task=example",
+            "",
+            "",
+            200,
+            "id=\"harness-form\"",
+            "",
+        ),
+        (
+            "GET",
+            "/control-center",
+            "",
+            "",
+            200,
+            "id=\"harness-form\"",
+            "",
+        ),
+        ("POST", "/control-center", "", "", 405, "", ""),
         ("GET", "/changes", "", "", 200, "id=\"change-form\"", ""),
         ("GET", "/process", "", "", 200, "id=\"log-form\"", ""),
         ("GET", "/automations", "", "", 200, "id=\"server-form\"", ""),
@@ -533,8 +589,8 @@ async fn oidc_flag_off() {
         assert_eq!(sent.location(), "", "flag off: {path}");
         if path == "/" {
             assert!(
-                !sent.body.contains("factory-user"),
-                "flag off must serve index.html unchanged"
+                !sent.body.contains("class=\"factory-user\""),
+                "unsigned portal pages must omit the user badge"
             );
         }
     }
@@ -693,11 +749,17 @@ async fn oidc_login_creates_session() {
         r#"{"email":"ada@example.test","name":"Ada Lovelace"}"#
     );
 
-    let index = collect(portal.handle(browser("/", &session)).await).await;
-    assert_eq!(index.status, StatusCode::OK);
-    assert!(index.body.contains("class=\"factory-user\"") && index.body.contains("Ada Lovelace"));
-    assert!(index.body.contains("id=\"task-detail\""));
-    assert_eq!(index.headers[header::CACHE_CONTROL], "no-store");
+    for (path, marker) in [
+        ("/", "id=\"harness-form\""),
+        ("/control-center", "id=\"harness-form\""),
+        ("/?task=example", "id=\"task-detail\""),
+    ] {
+        let page = collect(portal.handle(browser(path, &session)).await).await;
+        assert_eq!(page.status, StatusCode::OK);
+        assert!(page.body.contains("class=\"factory-user\"") && page.body.contains("Ada Lovelace"));
+        assert!(page.body.contains(marker), "{path} lacks {marker}");
+        assert_eq!(page.headers[header::CACHE_CONTROL], "no-store");
+    }
 
     let mut api = request("GET", "/api/tasks", "127.0.0.1:8787", "");
     let cookie_line = format!("{}={}; other=kept", session[0].0, session[0].1);

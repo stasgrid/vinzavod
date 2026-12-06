@@ -1,0 +1,161 @@
+# Apply using the adjacent apply.sh to resolve current OpenChoreo identity labels.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: missing-documents-alert-inbox
+  namespace: ${workload_namespace}
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr crit;
+    events {}
+    http {
+      client_body_temp_path /tmp/client;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+      log_format receipt 'alert_webhook status=$status';
+      access_log off;
+      server {
+        listen 8080;
+        client_max_body_size 64k;
+        location = /alerts {
+          if ($request_method != POST) { return 405; }
+          access_log /dev/stdout receipt;
+          return 204;
+        }
+        location / { return 404; }
+      }
+    }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: missing-documents-alert-inbox
+  namespace: ${workload_namespace}
+spec:
+  podSelector:
+    matchLabels: {app: missing-documents-alert-inbox}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: openchoreo-observability-plane}
+          podSelector:
+            matchLabels: {app.kubernetes.io/component: observer}
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: missing-documents-alert-inbox
+  namespace: ${workload_namespace}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: missing-documents-alert-inbox}
+  template:
+    metadata:
+      labels: {app: missing-documents-alert-inbox}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: inbox
+          image: nginxinc/nginx-unprivileged@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+          command: [nginx, -c, /config/nginx.conf, -g, "daemon off;"]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {tcpSocket: {port: http}}
+          resources:
+            requests: {cpu: 2m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 32Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 101
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: temp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: missing-documents-alert-inbox}
+        - name: temp
+          emptyDir: {sizeLimit: 4Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: missing-documents-alert-inbox
+  namespace: ${workload_namespace}
+spec:
+  selector: {app: missing-documents-alert-inbox}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertsNotificationChannel
+metadata:
+  name: missing-documents-development
+  namespace: default
+spec:
+  environment: development
+  isEnvDefault: false
+  type: webhook
+  webhookConfig:
+    url: http://missing-documents-alert-inbox.${workload_namespace}.svc.cluster.local:8080/alerts
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertRule
+metadata:
+  name: missing-documents-development-http-404-burst
+  namespace: ${workload_namespace}
+  labels:
+    openchoreo.dev/component: missing-documents-e7043e
+    openchoreo.dev/component-uid: ${component_uid}
+    openchoreo.dev/project: software-factory
+    openchoreo.dev/project-uid: ${project_uid}
+    openchoreo.dev/environment: development
+    openchoreo.dev/environment-uid: ${environment_uid}
+    openchoreo.dev/namespace: default
+spec:
+  name: http-404-burst
+  description: Five or more missing-route responses in two minutes may indicate a broken link or a stale client.
+  enabled: true
+  severity: warning
+  source:
+    type: log
+    # The access log's only nonfinal number is the integer HTTP status.
+    # OpenChoreo's adapter escapes double quotes in substring queries.
+    query: ': 404,'
+  condition: {window: 2m, interval: 1m, operator: gte, threshold: 5}
+  actions:
+    notifications: {channels: [missing-documents-development]}
+    incident: {enabled: false}
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertRule
+metadata:
+  name: missing-documents-development-memory-pressure
+  namespace: ${workload_namespace}
+  labels:
+    openchoreo.dev/component: missing-documents-e7043e
+    openchoreo.dev/component-uid: ${component_uid}
+    openchoreo.dev/project: software-factory
+    openchoreo.dev/project-uid: ${project_uid}
+    openchoreo.dev/environment: development
+    openchoreo.dev/environment-uid: ${environment_uid}
+    openchoreo.dev/namespace: default
+spec:
+  name: sustained-memory-pressure
+  description: The component's working set has exceeded 85 percent of its memory limit for five minutes.
+  enabled: true
+  severity: warning
+  source: {type: metric, metric: memory_usage}
+  condition: {window: 5m, interval: 1m, operator: gt, threshold: 85}
+  actions:
+    notifications: {channels: [missing-documents-development]}
+    incident: {enabled: false}

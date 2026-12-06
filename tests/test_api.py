@@ -1,16 +1,16 @@
 from datetime import datetime
-from threading import Event, Lock, local
-from time import monotonic, sleep
+from threading import Event, Lock, Thread, local
 from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
 from agent_runtime import sandbox
+from factory import parallel_checks
 from factory.app import create_app
 from factory.pipeline import Pipeline
 
 
-def test_task_selects_openai_for_e2b(tmp_path):
+def test_task_selects_openai_for_kata(tmp_path):
     from factory.model import openai_name
     app = create_app(tmp_path, start_workers=False)
     payload = {'title': 'Демо', 'prompt': 'Сервис заявок', 'slug': 'demo'}
@@ -19,8 +19,8 @@ def test_task_selects_openai_for_e2b(tmp_path):
         assert response.status_code == 201
         task = client.get('/api/tasks/' + response.json()['id']).json()
         assert task['model_provider'] == 'openai'
-        assert task['agent'] == {'name': 'E2B', 'model': f'openai/{openai_name()}'}
-        assert client.post('/api/tasks', json=payload).json()['model_provider'] == 'codex'
+        assert task['agent'] == {'name': 'Kata', 'model': f'openai/{openai_name()}'}
+        assert client.post('/api/tasks', json=payload).json()['model_provider'] == 'qwen4'
         assert client.post('/api/tasks', json={**payload, 'model_provider': 'unknown'}).status_code == 422
 
 
@@ -72,7 +72,12 @@ def test_retry_approved_build_preserves_source_and_review(tmp_path):
     app=create_app(tmp_path,start_workers=False)
     with TestClient(app,base_url='http://127.0.0.1') as client:
         task=client.post('/api/tasks',json={'title':'x','prompt':'x','slug':'valid'}).json()
-        app.state.store.update(task['id'],status='failed',approved_at='reviewed',files=[{'path':'app.py','content':'print(1)'}])
+        from factory.devops import source_digest
+        files = [{'path':'app.py','content':'print(1)'}]
+        app.state.store.update(task['id'],status='failed',approved_at='reviewed',files=files)
+        assert client.post(f"/api/tasks/{task['id']}/retry",json={}).status_code == 409
+        app.state.store.update(task['id'], validation={'runtime':'kata-clh','ok':True,'health_status':200,
+                              'root_status':200,'sandbox_id':'kata-pod','sha256':source_digest(files)})
         response=client.post(f"/api/tasks/{task['id']}/retry",json={})
         assert response.status_code==200
         assert response.json()['status']=='building'
@@ -97,17 +102,18 @@ def seed_parallel_task(app, status='review', **fields):
     return '/api/tasks/' + task['id']
 
 
-def wait_for_parallel_checks(client, url):
-    deadline = monotonic() + 5
-    while monotonic() < deadline:
-        task = client.get(url).json()
-        if task['parallel_checks']['status'] != 'running':
-            return task
-        sleep(0.01)
-    pytest.fail('Parallel checks did not finish')
+def finish_archived_batch(app, url, batch=None):
+    # Exercise completion of work accepted by a previous version.
+    store = app.state.store
+    task_id = url.rsplit('/',1)[1]
+    if batch is None:
+        batch = parallel_checks.new_batch()
+    files = [f for f in store.get(task_id)['files'] if f['path'] != 'Dockerfile']
+    parallel_checks.run_checks(store, task_id, batch, files)
+    return store.update(task_id, parallel_checks=parallel_checks.finish_batch(batch, 'batch_failed'))
 
 
-def test_parallel_checks_run_twenty_with_at_most_four_workers(tmp_path, monkeypatch):
+def test_archived_batch_finishes_without_interruption_from_rejected_posts(tmp_path, monkeypatch):
     monkeypatch.setenv('FACTORY_SANDBOX_COMMAND', '["trusted-bridge"]')
     allow_checks_to_finish = Event()
     first_four_running = Event()
@@ -142,28 +148,25 @@ def test_parallel_checks_run_twenty_with_at_most_four_workers(tmp_path, monkeypa
     url = seed_parallel_task(app)
     other = seed_parallel_task(app, status='running')
     with TestClient(app, base_url='http://127.0.0.1') as client:
+        batch = parallel_checks.new_batch()
+        worker = Thread(target=finish_archived_batch, args=(app,url,batch))
+        assert batch['status'] == 'running' and batch['concurrency'] == 4
+        assert batch['checks'] == [{'index': i, 'status': 'queued'} for i in range(1, 21)]
+        assert datetime.fromisoformat(batch['started_at']).tzinfo is not None
+        worker.start()
         try:
-            response = client.post(f'{url}/parallel-checks', json={})
-            assert response.status_code == 202
-            accepted = response.json()
-            assert accepted['status'] == 'review'
-            batch = accepted['parallel_checks']
-            assert batch['status'] == 'running' and batch['concurrency'] == 4
-            assert batch['checks'] == [{'index': i, 'status': 'queued'} for i in range(1, 21)]
-            assert datetime.fromisoformat(batch['started_at']).tzinfo is not None
             assert first_four_running.wait(5)
-
             checks = client.get(url).json()['parallel_checks']['checks']
             assert [check['status'] for check in checks].count('running') == 4
             assert [check['status'] for check in checks].count('queued') == 16
-            assert client.post(f'{url}/parallel-checks', json={}).status_code == 409
-            assert client.post(f'{other}/parallel-checks', json={}).status_code == 409
-            assert client.post(f'{url}/approve', json={}).status_code == 409
+            assert client.post(f'{url}/parallel-checks', json={}).status_code == 410
+            assert client.post(f'{other}/parallel-checks', json={}).status_code == 410
             assert 'parallel_checks' not in client.get(other).json()
         finally:
             allow_checks_to_finish.set()
-
-        finished = wait_for_parallel_checks(client, url)
+            worker.join(timeout=5)
+        assert not worker.is_alive()
+        finished = client.get(url).json()
         assert finished['status'] == 'review'
         assert not finished.get('approved_at')
         assert finished['deployments'] == []
@@ -182,7 +185,7 @@ def test_parallel_checks_run_twenty_with_at_most_four_workers(tmp_path, monkeypa
         assert client.post(f'{url}/approve', json={}).status_code == 200
 
 
-def test_parallel_checks_gate_rejects_ineligible_tasks_and_payloads(tmp_path, monkeypatch):
+def test_archived_check_endpoint_rejects_new_batches_and_invalid_payloads(tmp_path, monkeypatch):
     monkeypatch.setenv('FACTORY_SANDBOX_COMMAND', '["trusted-bridge"]')
     validate = Mock()
     monkeypatch.setattr(sandbox, 'validate_in_sandbox', validate)
@@ -201,29 +204,29 @@ def test_parallel_checks_gate_rejects_ineligible_tasks_and_payloads(tmp_path, mo
             {'files': [{'path': 'Dockerfile', 'content': 'managed build file'}]},
         ):
             url = seed_parallel_task(app, **fields)
-            assert client.post(f'{url}/parallel-checks', json={}).status_code == 409
+            assert client.post(f'{url}/parallel-checks', json={}).status_code == 410
             assert 'parallel_checks' not in client.get(url).json()
         monkeypatch.delenv('FACTORY_SANDBOX_COMMAND')
-        assert client.post(f'{valid}/parallel-checks', json={}).status_code == 503
+        assert client.post(f'{valid}/parallel-checks', json={}).status_code == 410
         monkeypatch.setenv('FACTORY_SANDBOX_COMMAND', 'echo unstructured command')
-        assert client.post(f'{valid}/parallel-checks', json={}).status_code == 503
+        assert client.post(f'{valid}/parallel-checks', json={}).status_code == 410
         assert 'parallel_checks' not in client.get(valid).json()
     validate.assert_not_called()
 
 
-def test_parallel_checks_respect_disabled_workers(tmp_path, monkeypatch):
+def test_archived_check_endpoint_stays_closed_with_disabled_workers(tmp_path, monkeypatch):
     monkeypatch.setenv('FACTORY_SANDBOX_COMMAND', '["trusted-bridge"]')
     validate = Mock()
     monkeypatch.setattr(sandbox, 'validate_in_sandbox', validate)
     app = create_app(tmp_path, start_workers=False)
     url = seed_parallel_task(app)
     with TestClient(app, base_url='http://127.0.0.1') as client:
-        assert client.post(f'{url}/parallel-checks', json={}).status_code == 503
+        assert client.post(f'{url}/parallel-checks', json={}).status_code == 410
         assert 'parallel_checks' not in client.get(url).json()
     validate.assert_not_called()
 
 
-def test_parallel_checks_failure_is_sanitized_and_batch_can_retry(tmp_path, monkeypatch):
+def test_archived_check_failures_are_sanitized_and_preserved_after_rejected_retry(tmp_path, monkeypatch):
     monkeypatch.setenv('FACTORY_SANDBOX_COMMAND', '["trusted-bridge"]')
     success = {'ok': True, 'health_status': 200, 'runtime': 'agent-substrate-gvisor', 'actor': 'check-good'}
     validate = Mock(side_effect=[
@@ -239,8 +242,8 @@ def test_parallel_checks_failure_is_sanitized_and_batch_can_retry(tmp_path, monk
     app = create_app(tmp_path)
     url = seed_parallel_task(app, status='running')
     with TestClient(app, base_url='http://127.0.0.1') as client:
-        assert client.post(f'{url}/parallel-checks', json={}).status_code == 202
-        task = wait_for_parallel_checks(client, url)
+        finish_archived_batch(app, url)
+        task = client.get(url).json()
         batch = task['parallel_checks']
         assert task['status'] == 'running'
         assert batch['status'] == 'failed'
@@ -251,8 +254,12 @@ def test_parallel_checks_failure_is_sanitized_and_batch_can_retry(tmp_path, monk
         ]
         assert 'private' not in str(batch)
 
-        assert client.post(f'{url}/parallel-checks', json={}).status_code == 202
-        retried = wait_for_parallel_checks(client, url)
+        response = client.post(f'{url}/parallel-checks', json={})
+        assert response.status_code == 410 and 'Kata' in response.json()['detail']
+        assert client.get(url).json()['parallel_checks'] == batch
+        assert validate.call_count == 20
+        finish_archived_batch(app, url)
+        retried = client.get(url).json()
         assert retried['status'] == 'running'
         assert retried['parallel_checks']['status'] == 'completed'
         assert len(retried['parallel_checks']['checks']) == 20
@@ -290,8 +297,8 @@ def test_parallel_checks_retry_only_infrastructure_failures_once(
     app = create_app(tmp_path)
     url = seed_parallel_task(app)
     with TestClient(app, base_url='http://127.0.0.1') as client:
-        assert client.post(f'{url}/parallel-checks', json={}).status_code == 202
-        batch = wait_for_parallel_checks(client, url)['parallel_checks']
+        finish_archived_batch(app, url)
+        batch = client.get(url).json()['parallel_checks']
         assert batch['status'] == status
         assert len(batch['checks']) == 20
         assert calls == call_count
@@ -380,3 +387,72 @@ def test_swarm_promotion_requires_previous_environment_tests(tmp_path):
         assert client.post(path, json={'environment': 'staging'}).status_code == 200
         store.update(task_id, status='running', deployments=[deployment('development', True), deployment('staging', True)])
         assert client.post(path, json={'environment': 'production'}).status_code == 200
+
+
+def test_release_harness_accepts_a_draft_once(tmp_path):
+    with TestClient(create_app(tmp_path, start_workers=False), base_url='http://127.0.0.1') as client:
+        task = client.post('/api/tasks', json={'title':'Harness', 'slug':'harness-demo',
+            'prompt':'Проверить выпуск приложения', 'start':False}).json()
+        path = '/api/tasks/' + task['id'] + '/harness'
+        response = client.post(path, json={'execution_mode':'swarm'})
+        assert response.status_code == 202
+        assert response.json()['harness']['status'] == 'running'
+        assert client.post(path, json={'execution_mode':'single'}).status_code == 409
+
+
+def test_harness_uses_existing_postgres_draft_with_a_swarm(tmp_path):
+    with TestClient(create_app(tmp_path, start_workers=False), base_url='http://127.0.0.1') as client:
+        draft = client.post('/api/tasks', json={'title':'Postgres','prompt':'Сервис заявок',
+            'slug':'pg-demo','database':'postgres','execution_mode':'swarm','start':False}).json()
+        path = f"/api/tasks/{draft['id']}/harness"
+        assert client.post(path, json={'execution_mode':'single'}).status_code == 422
+        assert client.get(f"/api/tasks/{draft['id']}").json()['status'] == 'draft'
+        response = client.post(path, json={'execution_mode':'swarm'})
+        assert response.status_code == 202
+        assert response.json()['database'] == 'postgres'
+        assert response.json()['agent_runtime'] == 'kata-clh'
+
+
+@pytest.mark.parametrize('modified_during_check', [False, True])
+def test_legacy_evidence_is_rechecked_before_packaging(tmp_path, monkeypatch, modified_during_check):
+    from factory import cluster, kata_runtime
+    from factory.devops import source_digest
+
+    app = create_app(tmp_path, start_workers=False)
+    store = app.state.store
+    record = store.create('Архив', 'Ранее созданное приложение', 'past')
+    files = [{'path':'app.py', 'content':'print(1)'}]
+    legacy = {'runtime':'e2b','ok':True,'health_status':200,'sandbox_id':'old-sandbox'}
+    task_id = record['id']
+    store.update(task_id, status='review', agent_runtime='e2b', execution_mode='single',
+                 files=files, validation=legacy)
+    with TestClient(app, base_url='http://127.0.0.1') as client:
+        assert client.post(f'/api/tasks/{task_id}/approve').status_code == 200
+    calls = []
+
+    def validate(observed, *, on_progress=None):
+        assert observed == files
+        calls.append('kata')
+        if modified_during_check:
+            store.update(task_id, files=[{'path':'app.py','content':'print(2)'}])
+        return {'runtime':'kata-clh','ok':True,'root_status':200,'health_status':200,'sandbox_id':'kata-pod'}
+
+    def command(args, **kwargs):
+        if args[:2] == ['docker','build']:
+            calls.append('build')
+        return b''
+
+    monkeypatch.setattr(kata_runtime, 'validate', validate)
+    monkeypatch.setattr(cluster, 'command', command)
+    monkeypatch.setattr(Pipeline, 'deploy', lambda self, id, environment: None)
+    if modified_during_check:
+        with pytest.raises(RuntimeError, match='Исходники изменились'):
+            Pipeline(store).build_and_deploy(task_id,'development')
+        assert calls == ['kata']
+        assert store.get(task_id)['validation'] == legacy
+    else:
+        Pipeline(store).build_and_deploy(task_id,'development')
+        assert calls == ['kata','build']
+        saved = store.get(task_id)
+        assert saved['validation_history'] == [legacy]
+        assert saved['built_source_sha256'] == saved['validation']['sha256'] == source_digest(files)

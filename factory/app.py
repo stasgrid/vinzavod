@@ -15,12 +15,14 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from factory import e2b_runtime, model, parallel_checks, repository
-from factory.store import Store
+from factory import kata_runtime, model, parallel_checks, repository
+from factory.store import Store, now
+from factory.devops import kata_verified, legacy_validation
+from factory.sandbox_checks import MISSING_DOCUMENTS_SCENARIO
 
 ROOT = Path(__file__).resolve().parents[1]
 class TaskProfile(BaseModel):
-    model_provider: Literal['codex', 'ollama', 'openai'] = 'codex'
+    model_provider: Literal['qwen4', 'codex', 'ollama', 'openai'] = 'qwen4'
     execution_mode: Literal['single', 'swarm'] = 'swarm'
     database: Literal['ephemeral', 'postgres'] = 'ephemeral'
     autopilot: bool = False
@@ -61,11 +63,17 @@ class BranchInput(BaseModel):
 
 
 class TaskInput(TaskProfile):
+    business_scenario: Literal['missing-documents-v1'] | None = None
     title: str = Field(min_length=1, max_length=160)
     prompt: str = Field(min_length=1, max_length=12000)
     slug: str = Field(pattern=r'^[a-z][a-z0-9-]{1,35}$')
     start: bool = True
     repository: RepositoryInput | None = None
+class HarnessInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    execution_mode: Literal['single', 'swarm'] = 'swarm'
+
+
 class DeployInput(BaseModel):
     environment: str = Field(pattern=r'^(development|staging|production)$')
 
@@ -81,12 +89,20 @@ def create_app(data_dir=None, start_workers=True):
     async def lifespan(_app):
         if start_workers:
             for task in store.list():
+                if task.get('harness', {}).get('status') == 'running':
+                    store.update(task['id'], harness={**task['harness'], 'status':'failed',
+                                 'error':'Выполнение прервано перезапуском', 'finished_at':now()})
                 if task['status'] in ('queued','generating','building','deploying'):
                     roles = task.get('swarm', [])
                     for role in roles:
                         if role['status'] == 'running':
                             role.update(status='failed', summary='Прервано перезапуском')
                     store.update(task['id'],status='failed',swarm=roles,error='Выполнение прервано перезапуском портала. Создайте задачу заново; существующие развёртывания сохранены.')
+                check = task.get('kata_check')
+                if check and check['status'] == 'running':
+                    check['events'].append({'phase':'failed', 'time':now()})
+                    check.update(status='failed', interrupted=True, error='Проверка в Kata прервана перезапуском портала.')
+                    store.update(task['id'], kata_check=check)
                 batch = task.get('parallel_checks')
                 if batch and batch['status'] == 'running':
                     store.update(task['id'], parallel_checks=parallel_checks.finish_batch(batch, 'interrupted'))
@@ -98,7 +114,6 @@ def create_app(data_dir=None, start_workers=True):
     app.state.active = set()
     lock = threading.RLock()
     executor=ThreadPoolExecutor(max_workers=2,thread_name_prefix='factory')
-    parallel_active = False
 
     @app.middleware('http')
     async def protect_origin(request:Request, call_next):
@@ -125,10 +140,12 @@ def create_app(data_dir=None, start_workers=True):
     def require_generation(profile):
         if not start_workers:
             return
-        if not e2b_runtime.configured():
-            raise HTTPException(503, 'Подключите E2B в разделе «Настройки», чтобы запустить разработку.')
+        if not kata_runtime.configured():
+            raise HTTPException(503, 'Среда Kata недоступна. Проверьте пул Agent Sandbox в мониторинге.')
         if profile.model_provider == 'openai' and not model.openai_configured():
             raise HTTPException(503, 'Подключите OpenAI API или выберите локальную модель.')
+        if profile.model_provider == 'qwen4' and not model.qwen_role.available():
+            raise HTTPException(503, 'Qwen4 или его профиль OpenHands недоступен. Проверьте мониторинг.')
         if profile.model_provider == 'codex' and not model.codex_available():
             raise HTTPException(503, 'Codex CLI не найден или не авторизован на сервере фабрики.')
         if profile.model_provider == 'ollama' and not model.local_available():
@@ -167,6 +184,11 @@ def create_app(data_dir=None, start_workers=True):
     def status():
         from factory.cluster import status
         return status()
+
+    @app.get('/api/harness/status')
+    def harness_status():
+        from factory.release_harness import readiness
+        return readiness()
 
     @app.get('/api/infrastructure')
     def infrastructure():
@@ -228,7 +250,7 @@ def create_app(data_dir=None, start_workers=True):
             selection = body.repository.model_dump()
         task = store.create(body.title, body.prompt, body.slug, body.model_provider,
                             execution_mode=body.execution_mode, database=body.database, autopilot=body.autopilot,
-                            status='queued' if body.start else 'draft', repository_selection=selection)
+                            status='queued' if body.start else 'draft', repository_selection=selection, business_scenario=body.business_scenario)
         if body.start:
             launch(task['id'],'generate')
         return task
@@ -242,63 +264,55 @@ def create_app(data_dir=None, start_workers=True):
             task = get(id)
             if task['status'] != 'draft' or id in app.state.active:
                 raise HTTPException(409, 'Задача уже запущена')
+            if 'model_provider' not in profile.model_fields_set and task.get('model_provider'):
+                profile = profile.model_copy(update={'model_provider': task['model_provider']})
         require_generation(profile)
         with lock, store.lock:
             if get(id)['status'] != 'draft' or id in app.state.active:
                 raise HTTPException(409, 'Задача уже запущена')
             name = model.agent_model_name(profile.model_provider)
-            task = store.update(id, **profile.model_dump(), status='queued', agent_runtime='e2b',
-                                agent={'name':'E2B','model':name})
+            task = store.update(id, **profile.model_dump(), status='queued', agent_runtime=kata_runtime.RUNTIME,
+                                agent={'name':'Kata','model':name})
             launch(id, 'generate')
             return task
 
-    @app.post('/api/tasks/{id}/parallel-checks', status_code=202)
-    def start_parallel_checks(id: str, body: ParallelChecksInput):
-        nonlocal parallel_active
+    @app.post('/api/tasks/{id}/harness', status_code=202)
+    def release_harness(id: str, request: HarnessInput):
+        from factory.release_harness import executable
         with lock, store.lock:
             task = get(id)
-            if not start_workers or not parallel_checks.sandbox_configured():
-                raise HTTPException(503, 'Параллельные проверки в Substrate недоступны')
-            if parallel_active or id in app.state.active:
-                raise HTTPException(409, 'Проверка или другой этап задачи уже выполняется')
-            validation = task.get('validation')
-            if (task['status'] not in ('review', 'running')
-                    or task.get('agent_runtime') == 'e2b'
-                    or not isinstance(validation, dict)
-                    or validation.get('runtime') != parallel_checks.RUNTIME
-                    or validation.get('ok') is not True):
-                raise HTTPException(409, 'Требуется задача с успешной проверкой в Substrate gVisor')
-            files = [file for file in task.get('files', []) if file['path'] != 'Dockerfile']
-            if not files:
-                raise HTTPException(409, 'Исходники приложения недоступны')
+            last_run = task.get('harness', {})
+            retry_check = (task.get('business_scenario') == MISSING_DOCUMENTS_SCENARIO
+                           and task['status'] == 'failed' and bool(task.get('files'))
+                           and last_run.get('status') == 'failed' and last_run.get('step') == 'kata'
+                           and 'business_check' in last_run)
+            if (id in app.state.active or task.get('harness', {}).get('status') == 'running'
+                    or (task['status'] not in ('draft', 'review') and not retry_check)):
+                raise HTTPException(409, 'Запуск доступен для черновика или задачи на ревью')
+            if task['status'] == 'draft' and task.get('database') == 'postgres' and request.execution_mode != 'swarm':
+                raise HTTPException(422, 'Для PostgreSQL выберите команду агентов')
+            if start_workers and not os.access(executable(), os.X_OK):
+                raise HTTPException(503, 'Исполнитель harness не установлен')
+            generate = task['status'] == 'draft'
+            if generate:
+                profile = TaskProfile(model_provider='qwen4', execution_mode=request.execution_mode,
+                                      database=task.get('database', 'ephemeral'))
+                require_generation(profile)
+                store.update(id, **profile.model_dump(), status='queued', agent_runtime=kata_runtime.RUNTIME,
+                             agent={'name':'Kata','model':model.agent_model_name(profile.model_provider)})
+            elif task.get('model_provider') not in ('qwen4', 'codex') and task.get('business_scenario') != MISSING_DOCUMENTS_SCENARIO:
+                raise HTTPException(409, 'Для этого цикла требуется генерация Qwen4 или Codex')
+            harness = {'status':'running', 'step':'generate', 'started_at':now()}
+            if generate:
+                harness['agent_backend'] = 'OpenHands / Qwen4'
+            record = store.update(id, harness=harness, **({'status':'review','error':None} if retry_check else {}))
+            launch(id, 'release_harness', generate)
+            return record
 
-            batch = parallel_checks.new_batch()
-            store.update(id, parallel_checks=batch)
-            accepted = store.get(id)
-            parallel_active = True
-            app.state.active.add(id)
-
-            def finish():
-                nonlocal parallel_active
-                with lock, store.lock:
-                    try:
-                        store.update(id, parallel_checks=parallel_checks.finish_batch(batch, 'batch_failed'))
-                    finally:
-                        parallel_active = False
-                        app.state.active.discard(id)
-
-            def run():
-                try:
-                    parallel_checks.run_checks(store, id, batch, files)
-                finally:
-                    finish()
-
-            try:
-                threading.Thread(target=run, name='factory-parallel-checks').start()
-            except RuntimeError:
-                finish()
-                raise HTTPException(503, 'Не удалось запустить параллельные проверки') from None
-            return accepted
+    @app.post('/api/tasks/{id}/parallel-checks', status_code=410)
+    def archived_parallel_checks(id: str, body: ParallelChecksInput):
+        get(id)
+        raise HTTPException(410, 'Проверки Substrate сохранены в истории. Создайте новую задачу для запуска в Kata.')
 
     @app.post('/api/tasks/{id}/approve')
     def approve(id:str):
@@ -306,11 +320,13 @@ def create_app(data_dir=None, start_workers=True):
             task = get(id)
             if id in app.state.active: raise HTTPException(409,'Предыдущий этап ещё завершается; повторите через секунду')
             if task['status'] != 'review': raise HTTPException(409,'Сначала дождитесь кода для ревью')
-            if task.get('agent_runtime') == 'e2b':
-                validation = task.get('validation') or {}
-                if (validation.get('runtime') != e2b_runtime.RUNTIME or validation.get('ok') is not True
-                        or validation.get('health_status') != 200 or not validation.get('sandbox_id')):
-                    raise HTTPException(409, 'Сначала дождитесь успешной проверки запуска в E2B.')
+            if task.get('business_scenario') == MISSING_DOCUMENTS_SCENARIO and task.get('files'):
+                release_harness(id, HarnessInput())
+                manual_step(id)
+                store.log(id, 'review', 'Оператор запросил проверку расхождения в Kata перед выпуском в development.')
+                return store.get(id)
+            if not (kata_verified(task) or legacy_validation(task)):
+                raise HTTPException(409, 'Для текущих исходников требуется успешная проверка в Kata.')
             manual_step(id)
             store.log(id,'review','Разрешение на сборку получено через API кабинета')
             store.update(id,status='building',approved_at=__import__('factory.store',fromlist=['now']).now())
@@ -339,6 +355,8 @@ def create_app(data_dir=None, start_workers=True):
             if task['status']!='failed' or not task.get('approved_at') or not task.get('files'):
                 raise HTTPException(409,'Повторная сборка доступна для одобренного кода после ошибки')
             if task.get('image'):raise HTTPException(409,'Готовый образ уже есть; повторите развёртывание в нужную среду')
+            if not (kata_verified(task) or legacy_validation(task)):
+                raise HTTPException(409, 'Для повторной сборки требуется проверка текущих исходников в Kata.')
             manual_step(id)
             store.log(id,'build','Повторная сборка одобренного кода без повторной генерации')
             store.update(id,status='building',error=None)
@@ -351,10 +369,14 @@ def create_app(data_dir=None, start_workers=True):
             task = get(id)
             if id in app.state.active: raise HTTPException(409,'Предыдущий этап ещё завершается; повторите через секунду')
             if task['status'] not in ('running','failed') or not task.get('image') or not task.get('approved_at'): raise HTTPException(409,'Сначала одобрите и соберите приложение')
-            if task.get('agent_runtime') == 'e2b' or task.get('execution_mode') == 'swarm':
+            if task.get('business_scenario') == MISSING_DOCUMENTS_SCENARIO and not kata_verified(task):
+                raise HTTPException(409, 'Для выпуска требуется успешная бизнес-проверка текущих исходников в Kata')
+            if (task.get('built_source_sha256') or task.get('agent_runtime') in ('e2b', kata_runtime.RUNTIME)
+                    or task.get('execution_mode') == 'swarm'):
                 prior = {'staging':'development', 'production':'staging'}.get(body.environment)
                 latest_error = (task.get('deployment_errors') or {}).get(prior)
                 verified = any(d['environment'] == prior and d['status'] == 'running' and d.get('tests_passed') is True
+                               and d.get('image', task['image']) == task['image']
                                for d in task['deployments'])
                 if prior and (latest_error or not verified):
                     raise HTTPException(409, 'Дождитесь успешной проверки в предыдущей среде')

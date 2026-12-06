@@ -40,13 +40,15 @@ class Store:
             tmp.replace(path / 'task.json')
         return task
 
-    def create(self, title, prompt, slug, model_provider='codex', *, execution_mode='swarm', database='ephemeral', status='queued', repository_selection=None, autopilot=False):
+    def create(self, title, prompt, slug, model_provider='qwen4', *, execution_mode='swarm', database='ephemeral', status='queued', repository_selection=None, autopilot=False, business_scenario=None):
         task = dict(id=uuid4().hex[:12], title=title, prompt=prompt, slug=slug, status=status, created_at=now(), updated_at=now(), stages=[{'name':n,'status':'complete' if i==0 else 'pending'} for i,n in enumerate(STAGES)], logs=[],files=[],deployments=[],error=None,
-                    agent_runtime='e2b', agent={'name':'E2B','model':agent_model_name(model_provider)})
+                    agent_runtime='kata-clh', agent={'name':'Kata','model':agent_model_name(model_provider)})
         task['model_provider'] = model_provider
         task['execution_mode'] = execution_mode
         task['database'] = database
         task['autopilot'] = autopilot
+        if business_scenario is not None:
+            task['business_scenario'] = business_scenario
         if repository_selection is not None:
             task['repository_selection'] = repository_selection
         return self.save(task)

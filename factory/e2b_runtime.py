@@ -1,13 +1,14 @@
 """E2B Firecracker transport for artifacts produced by host-side swarm inference."""
 
 from contextlib import contextmanager
-import json
 import os
 from pathlib import Path
 import re
 import stat
 import time
 from urllib.parse import urlsplit
+
+from factory import sandbox_checks
 
 
 RUNTIME = 'e2b'
@@ -20,9 +21,6 @@ _START_ATTEMPTS = 3
 _START_RETRY_DELAY = 5
 _WORKDIR = '/tmp/software-factory'
 _MAX_OUTPUT_CHARS = 64
-_ARTIFACT_LIMITS = {'app.py': 60_000, 'index.html': 30_000}
-_ROLE_ARTIFACTS = {'server': 'app.py', 'ui': 'index.html'}
-
 _PUBLIC_ERRORS = {
     'missing_key': 'Для E2B нужен ключ API.',
     'missing_sdk': 'SDK E2B недоступен.',
@@ -174,49 +172,6 @@ def _sandbox(lifetime):
             raise E2BError('cleanup_failed') from None
 
 
-def _source(content, limit):
-    if isinstance(content, str) and 0 < len(content) <= limit and '\x00' not in content:
-        try:
-            data = content.encode('utf-8')
-        except UnicodeError:
-            pass
-        else:
-            if len(data) <= limit and content.strip():
-                return data
-    raise E2BError('invalid_payload')
-
-
-def _json_payload(value):
-    try:
-        data = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
-    except (TypeError, ValueError, RecursionError):
-        raise E2BError('invalid_payload') from None
-    return _source(data, 12_000)
-
-
-def _application_files(files):
-    if isinstance(files, dict) and len(files) <= 3:
-        pairs = files.items()
-    elif isinstance(files, list) and len(files) <= 3 and all(
-            isinstance(item, dict) and item.keys() == {'path', 'content'} for item in files):
-        pairs = ((item['path'], item['content']) for item in files)
-    else:
-        raise E2BError('invalid_payload')
-
-    uploads = {}
-    seen = set()
-    for name, content in pairs:
-        if (not isinstance(name, str) or name in seen
-                or (name not in _ARTIFACT_LIMITS and name != 'Dockerfile')):
-            raise E2BError('invalid_payload')
-        seen.add(name)
-        if name in _ARTIFACT_LIMITS:
-            uploads[name] = _source(content, _ARTIFACT_LIMITS[name])
-    if 'app.py' not in uploads:
-        raise E2BError('invalid_payload')
-    return uploads
-
-
 def _check(sandbox, uploads, script, expected, error, *, timeout):
     output = ''
 
@@ -241,59 +196,6 @@ def _check(sandbox, uploads, script, expected, error, *, timeout):
     return output
 
 
-_ROLE_PROGRAM = r'''
-import json
-from pathlib import Path
-import re
-
-
-def check_python():
-    compile(Path('app.py').read_bytes(), 'app.py', 'exec', dont_inherit=True)
-
-
-def check_html():
-    document = Path('index.html').read_text(encoding='utf-8')
-    if not re.fullmatch(r'\s*(?:<!doctype\s+html\s*>\s*)?<html(?:\s[^>]*)?>.*</html>\s*',
-                        document, flags=re.IGNORECASE | re.DOTALL):
-        raise ValueError
-
-
-def check_contract():
-    value = json.loads(Path('result.json').read_bytes())
-    if not isinstance(value, dict) or value.keys() != {'requirements', 'endpoints', 'ui'}:
-        raise ValueError
-    for field in ('requirements', 'ui'):
-        items = value[field]
-        if not isinstance(items, list) or not items or not all(
-                isinstance(item, str) and item.strip() for item in items):
-            raise ValueError
-    endpoints = value['endpoints']
-    if not isinstance(endpoints, list) or not all(
-            isinstance(item, dict) and item.keys() == {'method', 'path', 'request', 'responses'}
-            for item in endpoints):
-        raise ValueError
-
-
-def check_review():
-    value = json.loads(Path('result.json').read_bytes())
-    if (not isinstance(value, dict) or value.keys() != {'approved', 'errors'}
-            or type(value['approved']) is not bool or not isinstance(value['errors'], list)
-            or value['approved'] != (not value['errors'])):
-        raise ValueError
-    for issue in value['errors']:
-        if (not isinstance(issue, dict) or issue.keys() != {'artifact', 'message'}
-                or issue['artifact'] not in ('app.py', 'index.html', 'both')
-                or not isinstance(issue['message'], str) or not issue['message'].strip()):
-            raise ValueError
-'''
-
-_ROLE_CHECKS = {
-    'analyst': 'check_contract()', 'server': 'check_python()',
-    'ui': 'check_html()', 'reviewer': 'check_review()',
-}
-_ARTIFACT_CHECKS = {'app.py': 'check_python()', 'index.html': 'check_html()'}
-
-
 class _RoleSession:
     def __init__(self, role, sandbox, sandbox_id):
         self._role = role
@@ -304,26 +206,17 @@ class _RoleSession:
         """Check a validated role artifact in this role's sandbox."""
         if self._sandbox is None:
             raise E2BError('session_closed')
-        calls = [_ROLE_CHECKS[self._role]]
-        if name := _ROLE_ARTIFACTS.get(self._role):
-            uploads = {name: _source(result, _ARTIFACT_LIMITS[name])}
-        else:
-            uploads = {'result.json': _json_payload(result)}
-        if files is not None:
-            if self._role != 'reviewer':
-                raise E2BError('invalid_payload')
-            merged = _application_files(files)
-            uploads.update(merged)
-            calls.extend(_ARTIFACT_CHECKS[name] for name in merged)
-
-        script = _ROLE_PROGRAM + '\n'.join([*calls, "print('ROLE_OK')"])
+        try:
+            uploads, script = sandbox_checks.role_check_payload(self._role, result, files)
+        except sandbox_checks.InvalidPayload:
+            raise E2BError('invalid_payload') from None
         _check(self._sandbox, uploads, script, ('ROLE_OK\n',), 'role_failed', timeout=30)
 
 
 @contextmanager
 def role_session(role):
     """Open a fresh Firecracker sandbox while the host runs inference for one role."""
-    if not isinstance(role, str) or role not in _ROLE_CHECKS:
+    if not isinstance(role, str) or role not in sandbox_checks.ROLE_CHECKS:
         raise E2BError('invalid_payload')
     with _sandbox(_ROLE_LIFETIME) as (sandbox, sandbox_id):
         worker = _RoleSession(role, sandbox, sandbox_id)
@@ -333,65 +226,14 @@ def role_session(role):
             worker._sandbox = None
 
 
-_HEALTH_PROGRAM = '''
-from contextlib import suppress
-from http.client import HTTPConnection, HTTPException
-import os
-import signal
-import subprocess
-import sys
-import time
-
-
-def responds_ok(path, *, require_html=False):
-    try:
-        connection = HTTPConnection('127.0.0.1', 8080, timeout=0.5)
-        try:
-            connection.request('GET', path)
-            with connection.getresponse() as response:
-                if response.status != 200:
-                    return False
-                if require_html:
-                    content_type = response.getheader('Content-Type', '')
-                    return 'text/html' in content_type and bool(response.read(1))
-                return True
-        finally:
-            connection.close()
-    except (OSError, HTTPException):
-        return False
-
-
-def probe():
-    process = subprocess.Popen(
-        [sys.executable, '-I', '-B', '-S', 'app.py'], env={}, start_new_session=True,
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    try:
-        deadline = time.monotonic() + 15
-        while process.poll() is None and time.monotonic() < deadline:
-            if responds_ok('/health'):
-                if not responds_ok('/', require_html=True):
-                    return 'ROOT_FAILED'
-                if process.poll() is None:
-                    return 'HEALTH_200'
-                break
-            time.sleep(0.1)
-        raise SystemExit(1)
-    finally:
-        with suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
-        process.wait(timeout=2)
-
-
-print(probe())
-'''
-
-
 def validate(files):
     """Boot the app and probe it over loopback in a new E2B sandbox."""
-    uploads = _application_files(files)
+    try:
+        uploads = sandbox_checks.application_files(files)
+    except sandbox_checks.InvalidPayload:
+        raise E2BError('invalid_payload') from None
     with _sandbox(_APP_LIFETIME) as (sandbox, sandbox_id):
-        output = _check(sandbox, uploads, _HEALTH_PROGRAM, ('HEALTH_200\n', 'ROOT_FAILED\n'),
+        output = _check(sandbox, uploads, sandbox_checks.HEALTH_PROGRAM, ('HEALTH_200\n', 'ROOT_FAILED\n'),
                         'health_failed', timeout=25)
         if output == 'ROOT_FAILED\n':
             raise E2BError('root_failed')

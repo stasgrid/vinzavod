@@ -1,14 +1,16 @@
 """DevOps agent: autonomous release from an approved review to production.
 
 The agent replaces the human gate only when every machine check has passed:
-the reviewer role approved the source and E2B confirmed the application starts.
+the reviewer role approved the source and Kata confirmed the application starts.
 For each promotion it gathers evidence from OpenChoreo and the running
 application, asks the model for a go/no-go decision, and never promotes when
 the evidence is unhealthy, whatever the model says.
 """
+import hashlib
 import json
 
-from factory import cluster, model
+from factory import cluster, kata_runtime, model
+from factory.sandbox_checks import MISSING_DOCUMENTS_SCENARIO
 from factory.store import now
 
 ROLE = 'devops'
@@ -34,14 +36,51 @@ class ReleaseHeld(RuntimeError):
     """The agent stopped a promotion because the evidence was not healthy."""
 
 
+def source_digest(files):
+    """Fingerprint exactly the application files supplied to the guest."""
+    sources = {f['path']: f['content'] for f in cluster.validate_files(files) if f['path'] != 'Dockerfile'}
+    if 'app.py' not in sources:
+        raise ValueError('Нет app.py для проверки в Kata')
+    return hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()
+
+
+def kata_verified(task):
+    validation = task.get('validation')
+    if not isinstance(validation, dict) or not (
+        validation.get('runtime') == kata_runtime.RUNTIME and validation.get('ok') is True
+        and validation.get('health_status') == 200 and validation.get('root_status') == 200
+        and validation.get('sandbox_id')
+    ):
+        return False
+    if task.get('business_scenario') == MISSING_DOCUMENTS_SCENARIO:
+        check = validation.get('business_check')
+        if (not isinstance(check, dict) or check.get('passed') is not True
+                or check.get('actual_kopecks') != 300000 or check.get('expected_kopecks') != 300000
+                or check != task.get('harness', {}).get('business_check')):
+            return False
+    try:
+        return validation.get('sha256') == source_digest(task.get('files'))
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
+def legacy_validation(task):
+    """An earlier successful check permits submitting old sources for fresh Kata validation."""
+    validation = task.get('validation')
+    return (task.get('business_scenario') != MISSING_DOCUMENTS_SCENARIO
+            and task.get('agent_runtime') != kata_runtime.RUNTIME and isinstance(validation, dict)
+            and validation.get('ok') is True and validation.get('health_status') == 200
+            and validation.get('runtime') in ('e2b', 'agent-substrate-gvisor')
+            and (validation['runtime'] != 'e2b' or bool(validation.get('sandbox_id'))))
+
+
 def gate_errors(task):
     """Machine checks that must pass before the agent may approve a build."""
     errors = []
     if task.get('status') != 'review':
         errors.append('задача не на этапе ревью')
-    validation = task.get('validation') or {}
-    if validation.get('ok') is not True or validation.get('health_status') != 200:
-        errors.append('нет успешного запуска в E2B')
+    if not kata_verified(task):
+        errors.append('нет проверки текущих исходников в Kata')
     reviewer = next((r for r in task.get('swarm') or [] if r.get('id') == 'reviewer'), None)
     if task.get('execution_mode') == 'swarm' and (not reviewer or reviewer.get('status') != 'done'):
         errors.append('проверяющий не одобрил исходный код')
@@ -155,7 +194,7 @@ class DevOpsAgent:
         self.notify(task_id, 'running', summary='Одобряет сборку')
         try:
             self.record(task_id, 'Одобрение сборки', decision='approve', by='policy',
-                        reason='Ревьюер одобрил код, E2B подтвердил запуск.')
+                        reason='Исходники прошли ревью и проверку запуска в Kata.')
             self.store.update(task_id, status='building', approved_at=now(), approved_by='devops-agent')
             self.notify(task_id, 'running', summary='Сборка и выпуск в среду разработки')
             self.deploy(task_id, 'development', self.pipeline.build_and_deploy)

@@ -1,114 +1,41 @@
-# Контрольный центр винзавода
+# Контрольный центр Винзавода
 
-Оркестратор полного цикла разработки с AI агентами.
+Откройте [контрольный центр](http://127.0.0.1:8787/control-center), войдите через Thunder и нажмите **Поставить задачу**. Введите название и описание, сохраните задачу, выберите **Рой агентов** или **Один агент** и нажмите **Запустить цикл**. Целевая среда этой команды — development.
 
-## Статус
+## Что выполняется
 
-✅ **MVP завершен** - работает в демо-режиме
+1. Rust-процесс `factory-harness` запускает фиксированный граф из крейта `workflow-engine`. При выборе роя OpenHands запускает отдельные сеансы Codex через ACP. Архитектор задаёт контракт, серверный и интерфейсный агенты работают параллельно, ревьюер проверяет результат. Проверки артефактов ролей выполняются в отдельных Kata VM.
+2. Исполнитель запрашивает `SandboxClaim` из пула `application-check`, проверяет класс среды и запускает приложение внутри Kata. Из гостевой VM проверяются HTTP 200 для `/health` и непустая HTML-страница `/`. В задаче сохраняются идентификатор песочницы, версия ядра и SHA-256 исходников. Песочница освобождается, в том числе при ошибке проверки.
+3. После ревью и проверки той же версии кода фабрика собирает OCI-образ. OpenChoreo создаёт ComponentRelease и ReleaseBinding. В панели появляется ссылка на приложение после готовности выпуска и HTTP-проверок среды.
 
-## Запуск
+Поддерживаются приложения на стандартной библиотеке Python с необязательным `index.html`. Задачу Codex, которая уже дошла до ревью, можно передать в harness с готовыми исходниками. История выполнения хранится в поле `harness` записи задачи. В случае перезапуска рабочего процесса прерванный цикл получает статус ошибки.
 
-```bash
-./DEPLOY.sh
-```
+## Наблюдение за задачей
 
-Откроется:
-- API: http://127.0.0.1:8793/api/autopilot/status
-- UI: file://$(pwd)/static/control-center-final.html
+На главном экране выберите задачу и нажмите нужный этап. В «Разработке» кнопка с названием роли открывает её разговор в OpenHands. Ссылка появляется после создания разговора. В новом браузере первоначальную настройку Canvas можно пропустить кнопкой **Skip for now**. На этапе выпуска ссылки «Релиз» и «Логи» ведут в выбранную среду OpenChoreo; для входа используется Thunder.
 
-## Компоненты
+В истории прежней задачи доступны сохранённые результаты проверок. Разговоры задач, закончившихся до подключения Agent Canvas, доступны только при наличии сохранённого идентификатора разговора.
 
-### Rust API (factory-engine)
-- **agent-runtime** крейт (2911 строк)
-- Endpoints: `/api/autopilot/*`, `/api/openchoreo/*`
-- Работает на порту 8793
+## Зависимости стенда
 
-### UI Dashboard
-- Enterprise дизайн метрик
-- Этапы: Задача → Генерация → Проверка → PR → Deploy
-- Real-time статусы систем
-- Рой агентов
+- Rust-портал `factory-web`, API задач, Codex CLI с локальной авторизацией и OpenChoreo. Используется обычный OIDC-вход портала.
+- Для свежей установки исполнителей в каталоге проекта:
 
-### Интеграции
+  ```bash
+  cargo build --locked --manifest-path rust/Cargo.toml --release -p factory-web -p factory-harness
+  .venv-agent/bin/python -m pip install -r requirements-agent.txt
+  npm install --prefix "$HOME/.local/share/vinzavod-runtime" @agentclientprotocol/codex-acp@2.13.0
+  ```
 
-#### ✅ Готово
-- **OpenHands** - Python venv в `.venv-agent`
-- **GitHub** - gh CLI установлен
-- **Rust API** - работает
+  По умолчанию API ищет бинарник в `rust/target/release/factory-harness` и Python SDK в `.venv-agent/bin/python`. Для установки в другие каталоги задайте `FACTORY_HARNESS_BIN`, `FACTORY_AGENT_PYTHON` и, при необходимости, `FACTORY_CODEX_ACP` (путь к `dist/index.js`).
 
-#### ⏳ Требует kubernetes
-- **Kata Sandbox** - нужен RuntimeClass
-- **OpenChoreo** - нужен IDP
+- В контексте `k3d-openchoreo` установлен Kubernetes Agent Sandbox v1.0.12 с extensions. Выделенный узел `k3d-vinzavod-kata-0` использует Kata Containers 4.3.1, Rust shim и Cloud Hypervisor. Узел имеет метку `vinzavod.dev/runtime=kata`, соответствующий taint и локальный образ `python:3.12-alpine`. В containerd зарегистрирован обработчик `kata-clh`. После подготовки узла примените `kubectl apply -f deploy/k8s/kata-validation.yaml`.
+- Проверка наличия готовой VM: `kubectl -n vinzavod-validation get sandboxwarmpool application-check`. Для холодного запуска без доступной VM harness ожидает готовности своего claim до 120 секунд.
 
-## Архитектура
+## API портала
 
-```
-Задача
-  ↓
-OpenHands + Codex (генерация кода)
-  ↓
-Kata Sandbox (тестирование)
-  ↓
-GitHub (автоматический PR)
-  ↓
-OpenChoreo (deploy dev/staging/production)
-  ↓
-Observability (логи, метрики, трейсы)
-```
-
-## Демо-режим
-
-Сейчас работает:
-- ✅ UI показывает mock данные
-- ✅ API отдает статусы компонентов
-- ✅ Форма создания задач
-- ✅ Визуализация этапов
-
-Для production нужно:
-- Kubernetes кластер (k3d/k3s)
-- OpenChoreo установка
-- Kata Containers
-
-## Файлы
-
-```
-vinzavod/
-├── DEPLOY.sh                           # Скрипт запуска
-├── rust/
-│   ├── bins/factory-engine/            # Rust API
-│   │   └── src/
-│   │       ├── autopilot.rs            # Autopilot endpoints
-│   │       └── main.rs
-│   └── crates/agent-runtime/           # Интеграции (2911 строк)
-│       └── src/
-│           ├── codex.rs                # Orchestrator
-│           ├── github.rs               # GitHub automation
-│           ├── kata.rs                 # Kata sandbox
-│           ├── openchoreo.rs           # OpenChoreo deploy
-│           ├── openhands.rs            # OpenHands SDK
-│           ├── orchestrator.rs         # Main pipeline
-│           └── swarm.rs                # Agent swarm
-└── static/
-    └── control-center-final.html       # UI dashboard
-```
-
-## API
-
-### Autopilot
-- `GET /api/autopilot/status` - статусы систем
-- `POST /api/autopilot/tasks` - создать задачу
-- `GET /api/autopilot/tasks/{id}` - статус задачи
-
-### OpenChoreo
-- `GET /api/openchoreo/{component}/logs` - логи
-- `GET /api/openchoreo/{component}/metrics` - метрики
-- `GET /api/openchoreo/{component}/health` - health checks
-
-## Коммиты
-
-```
-18 commits | +10,000 lines
-Branch: feature/control-center-mvp
-```
-
-Автор: Claude Fable 5.2
+| Метод | Путь | Результат |
+| --- | --- | --- |
+| GET | `/api/harness/status` | Доступность исполнителей и количество готовых песочниц |
+| POST | `/api/tasks/{id}/harness` | Старт цикла. Тело запроса — `{"execution_mode":"swarm"}` или `{"execution_mode":"single"}` |
+| GET | `/api/tasks/{id}` | Этапы, роли, результаты проверок, журнал и адрес выпуска |

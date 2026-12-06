@@ -1,0 +1,88 @@
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: kata-clh
+handler: kata-clh
+scheduling:
+  nodeSelector:
+    vinzavod.dev/runtime: kata
+  tolerations:
+    - key: vinzavod.dev/runtime
+      operator: Equal
+      value: kata
+      effect: NoSchedule
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vinzavod-validation
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolated-validation
+  namespace: vinzavod-validation
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxTemplate
+metadata:
+  name: application-check
+  namespace: vinzavod-validation
+spec:
+  networkPolicyManagement: Unmanaged
+  podTemplate:
+    spec:
+      runtimeClassName: kata-clh
+      nodeSelector:
+        vinzavod.dev/runtime: kata
+      tolerations:
+        - key: vinzavod.dev/runtime
+          operator: Equal
+          value: kata
+          effect: NoSchedule
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: runner
+          image: python:3.12-alpine
+          imagePullPolicy: Never
+          command: ["sleep", "1800"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /tmp
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxWarmPool
+metadata:
+  name: application-check
+  namespace: vinzavod-validation
+spec:
+  replicas: 1
+  readinessGracePeriodSeconds: 180
+  sandboxTemplateRef:
+    name: application-check

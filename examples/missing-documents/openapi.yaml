@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: Сверка первичных документов
+  version: 1.0.0
+  description: Сопоставляет ожидаемые и полученные документы по контрагенту и номеру. В запросах суммы в рублях передаются строкой, в результатах сверки суммы выражены в целых копейках. Максимальный размер тела запроса 1 МиБ.
+servers:
+  - url: http://e7043e4eeaea-development.localhost:8788
+    description: Локальная среда разработки
+paths:
+  /health:
+    get:
+      operationId: checkHealth
+      summary: Проверить готовность сервиса
+      responses:
+        '200':
+          description: Сервис готов
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok]}
+  /api/demo:
+    get:
+      operationId: getExampleRegisters
+      summary: Получить два демонстрационных реестра
+      responses:
+        '200':
+          description: Реестры с примерами совпадения, расхождения и отсутствия документа
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Registers'}
+  /api/import/csv:
+    post:
+      operationId: readCsv
+      summary: Прочитать реестр из CSV
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: {type: string, format: binary}
+      responses:
+        '200': {$ref: '#/components/responses/Imported'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+  /api/import/xlsx:
+    post:
+      operationId: readXlsx
+      summary: Прочитать реестр из книги Excel
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: {type: string, format: binary}
+      responses:
+        '200': {$ref: '#/components/responses/Imported'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+  /api/reconcile:
+    post:
+      operationId: reconcileRegisters
+      summary: Сопоставить строки реестров и рассчитать расхождение
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Registers'}
+            example:
+              expected: [{party: Пример, document: УПД-0148, amount: '48000.00'}]
+              received: [{party: Пример, document: УПД-0148, amount: '45000.00'}]
+      responses:
+        '200':
+          description: Результаты по документам. Разница равна ожидаемой сумме минус полученная.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/Comparison'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+components:
+  schemas:
+    Row:
+      type: object
+      required: [party, document, amount]
+      properties:
+        party: {type: string, maxLength: 250}
+        document: {type: string, maxLength: 250}
+        amount: {type: string, example: '48000.00', maxLength: 40}
+    Register:
+      type: array
+      maxItems: 5000
+      items: {$ref: '#/components/schemas/Row'}
+    Registers:
+      type: object
+      required: [expected, received]
+      properties:
+        expected: {$ref: '#/components/schemas/Register'}
+        received: {$ref: '#/components/schemas/Register'}
+    Comparison:
+      type: object
+      required: [party, party_key, document, status, expected_kopecks, actual_kopecks, difference_kopecks]
+      properties:
+        party: {type: string}
+        party_key: {type: string}
+        document: {type: string}
+        status: {type: string, enum: [received, missing, unexpected, difference]}
+        expected_kopecks: {type: integer, format: int64}
+        actual_kopecks: {type: integer, format: int64}
+        difference_kopecks: {type: integer, format: int64, example: 300000}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+  responses:
+    Imported:
+      description: Строки реестра с проверенными реквизитами
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [rows]
+            properties:
+              rows: {$ref: '#/components/schemas/Register'}
+    Invalid:
+      description: Ошибка формата или повтор пары контрагент и документ
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    TooLarge:
+      description: Размер запроса превышает 1 МиБ
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
